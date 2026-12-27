@@ -1,0 +1,44 @@
+{
+  "name": "tierdrop-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "model": "node scripts/model.mjs",
+    "postinstall": "node scripts/model.mjs",
+    "seed": "node --experimental-strip-types --no-warnings scripts/seed.ts",
+    "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
+    "simulate": "node --experimental-strip-types --no-warnings scripts/simulate.ts",
+    "fixtures": "node --experimental-strip-types --no-warnings scripts/fixtures.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/fredoka": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.0",
+    "@iconify-json/logos": "^1.2.21",
+    "@lobehub/fluent-emoji-3d": "^1.1.0",
+    "emojilib": "^4.0.3",
+    "hono": "^5.0.5",
+    "next": "^16.5.3",
+    "onnxruntime-node": "^1.31.1",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "simple-icons": "^16.41.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

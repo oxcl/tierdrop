@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.data/
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+.gradle/
+build/
+local.properties
+.kotlin/
+*.jks
+*.keystore
+keystore.properties
+*.onnx
