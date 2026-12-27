@@ -58,6 +58,7 @@ const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams) => Promise<Fo
     }
   }],
   [/^\/create$/, async () => ({ view: { kind: "create" }, title: "Make a list" })],
+  [/^\/games$/, async () => ({ view: { kind: "games" }, title: "Games on trial", noindex: true })],
   [/^\/me$/, async () => ({ view: { kind: "me" }, title: "You", noindex: true })],
   [/^\/privacy$/, async () => ({ view: { kind: "privacy" }, title: "Privacy" })],
   [/^\/terms$/, async () => ({ view: { kind: "terms" }, title: "Terms" })],

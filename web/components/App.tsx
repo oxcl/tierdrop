@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { Page, View } from "@/lib/page";
 import { Link, type Router, SiteContext } from "@/lib/router";
+import { Arcade } from "./Arcade";
 import { Creator } from "./Creator";
 import { Privacy, Terms } from "./legal";
 import { Me } from "./Me";
@@ -18,6 +19,7 @@ function Show({ view: v }: { view: View }) {
     case "group": return <Group {...v} />;
     case "party": return <Party initial={v.party} name={v.name} />;
     case "create": return <Creator />;
+    case "games": return <Arcade />;
     case "me": return <Me />;
     case "privacy": return <Privacy />;
     case "terms": return <Terms />;

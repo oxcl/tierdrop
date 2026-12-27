@@ -1,0 +1,566 @@
+[
+ {
+  "name": "Women",
+  "pics": [
+   {
+    "name": "Zendaya",
+    "src": "/photos/zendaya.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Zendaya-byPhilipRomano.jpg",
+    "by": "PhilipRomano",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Margot Robbie",
+    "src": "/photos/margot-robbie.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Margot_Robbie_Wuthering_Heights_premiere_(cropped).jpg",
+    "by": "Ondine Goat",
+    "licence": "CC0"
+   },
+   {
+    "name": "Ana de Armas",
+    "src": "/photos/ana-de-armas.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Ana_de_Armas_(54462619561)_(cropped_3).jpg",
+    "by": "Gage Skidmore from Surprise, AZ, United States of America",
+    "licence": "CC BY-SA 2.0"
+   },
+   {
+    "name": "Scarlett Johansson",
+    "src": "/photos/scarlett-johansson.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Scarlett_Johansson-8588.jpg",
+    "by": "Harald Krichel",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Sydney Sweeney",
+    "src": "/photos/sydney-sweeney.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Sydney_Sweeney_at_the_2024_Toronto_International_Film_Festival_01_(3x4_cropped_and_rotated).jpg",
+    "by": "Jay Dixit",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Gal Gadot",
+    "src": "/photos/gal-gadot.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Gal_Gadot_by_Gage_Skidmore_3.jpg",
+    "by": "Gage Skidmore",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Emma Watson",
+    "src": "/photos/emma-watson.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Emma_Watson_2013.jpg",
+    "by": "Georges Biard",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Jenna Ortega",
+    "src": "/photos/jenna-ortega.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Jenna_Ortega-63799_(cropped).jpg",
+    "by": "Harald Krichel",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Dua Lipa",
+    "src": "/photos/dua-lipa.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Dua_Lipa-69798_(cropped).jpg",
+    "by": "Harald Krichel",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Rihanna",
+    "src": "/photos/rihanna.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Rihanna_Fenty_2018.png",
+    "by": "SIGMA",
+    "licence": "CC BY 3.0"
+   },
+   {
+    "name": "Deepika Padukone",
+    "src": "/photos/deepika-padukone.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Deepika_Padukone_2025_(1).png",
+    "by": "Narendra Modi",
+    "licence": "CC BY 3.0"
+   },
+   {
+    "name": "Monica Bellucci",
+    "src": "/photos/monica-bellucci.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Monica_Bellucci_at_%22Kettic%C3%A8%22_photocall_during_the_79th_Locarno_Film_Festival_2_(cropped).jpg",
+    "by": "Walid Farouk",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Megan Fox",
+    "src": "/photos/megan-fox.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Megan_Fox_-_Jennifer%27s_Body.jpg",
+    "by": "Kevin Paul",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Natalie Portman",
+    "src": "/photos/natalie-portman.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:NataliePortman.jpg",
+    "by": "Colleen Sturtevant",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Taylor Swift",
+    "src": "/photos/taylor-swift.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Taylor_Swift_at_the_2023_MTV_Video_Music_Awards_(3).png",
+    "by": "iHeartRadioCA",
+    "licence": "CC BY 3.0"
+   },
+   {
+    "name": "Billie Eilish",
+    "src": "/photos/billie-eilish.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:BillieEilishO2140725-39_-_54665577407_(cropped).jpg",
+    "by": "Raph_PH",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Jisoo",
+    "src": "/photos/jisoo.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Jisoo_at_Boyfriend_on_Demand_press_conference_on_26022026_(12).png",
+    "by": "티비텐 TV10",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Lisa",
+    "src": "/photos/lisa.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:20240314_Lisa_Manoban_07.jpg",
+    "by": "티비텐",
+    "licence": "CC BY 3.0"
+   },
+   {
+    "name": "Jennie",
+    "src": "/photos/jennie.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:20260526_Jennie_Kim_04.jpg",
+    "by": "티비텐",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Anya Taylor-Joy",
+    "src": "/photos/anya-taylor-joy.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Anya_Taylor-Joy_at_the_2025_Toronto_International_Film_Festival._07_(cropped).jpg",
+    "by": "Sara Komatsu",
+    "licence": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ {
+  "name": "Men",
+  "pics": [
+   {
+    "name": "Timothée Chalamet",
+    "src": "/photos/timothée-chalamet.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Timoth%C3%A9e_Chalamet-63482_(cropped).jpg",
+    "by": "Harald Krichel",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Ryan Gosling",
+    "src": "/photos/ryan-gosling.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:GoslingBFI081223_(22_of_30)_(53388157347)_(cropped).jpg",
+    "by": "Raph_PH",
+    "licence": "CC BY 2.0"
+   },
+   {
+    "name": "Henry Cavill",
+    "src": "/photos/henry-cavill.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Henry_Cavill_(48417913146)_(cropped).jpg",
+    "by": "Gage Skidmore from Peoria, AZ, United States of America",
+    "licence": "CC BY-SA 2.0"
+   },
+   {
+    "name": "Michael B. Jordan",
+    "src": "/photos/michael-b-jordan.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Michael_B_Jordan_-_Sinners_(cropped).jpg",
+    "by": "Kevin Paul",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Pedro Pascal",
+    "src": "/photos/pedro-pascal.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Pedro_Pascal_at_the_2026_New_York_Film_Festival-042.jpg",
+    "by": "Bryan Berlin",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Chris Hemsworth",
+    "src": "/photos/chris-hemsworth.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Chris_Hemsworth_-_Crime_101.jpg",
+    "by": "Kevin Paul",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Jason Momoa",
+    "src": "/photos/jason-momoa.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Jason_Momoa_(43055621224)_(cropped).jpg",
+    "by": "Gage Skidmore from Peoria, AZ, United States of America",
+    "licence": "CC BY-SA 2.0"
+   },
+   {
+    "name": "Idris Elba",
+    "src": "/photos/idris-elba.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Idris_Elba_A_House_of_Dynamite-21_(cropped).jpg",
+    "by": "Bryan Berlin",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Zac Efron",
+    "src": "/photos/zac-efron.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Zac_Efron_at_the_Baywatch_Red_Carpet_Premiere_Sydney_Australia.jpg",
+    "by": "Eva Rinaldi",
+    "licence": "CC BY 2.0"
+   },
+   {
+    "name": "Brad Pitt",
+    "src": "/photos/brad-pitt.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Brad_Pitt-69858.jpg",
+    "by": "Harald Krichel",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Leonardo DiCaprio",
+    "src": "/photos/leonardo-dicaprio.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:LeoPTABFI191125-28_(cropped).jpg",
+    "by": "Raph_PH",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Keanu Reeves",
+    "src": "/photos/keanu-reeves.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Keanu_Reeves_at_TIFF_2025_02_(Cropped).jpg",
+    "by": "Gabriel Hutchinson",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Harry Styles",
+    "src": "/photos/harry-styles.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:HarryStylesWembley170623_(65_of_93)_(52982678051)_(cropped_2).jpg",
+    "by": "Raph_PH",
+    "licence": "CC BY 2.0"
+   },
+   {
+    "name": "Jacob Elordi",
+    "src": "/photos/jacob-elordi.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:JacobElordi-TIFF2025-01_(cropped_2).png",
+    "by": "JoshPopov",
+    "licence": "CC BY 4.0"
+   },
+   {
+    "name": "Cillian Murphy",
+    "src": "/photos/cillian-murphy.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Cillian_Murphy_at_the_London_premier_of_Steve_in_September_2025_(cropped).jpg",
+    "by": "Netflix",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Robert Pattinson",
+    "src": "/photos/robert-pattinson.webp",
+    "at": "50% 20%",
+    "page": "https://commons.wikimedia.org/wiki/File:Robert_Pattinson_Venice_Film_Festival_(3x4_cropped).jpg",
+    "by": "Colleen Sturtevant",
+    "licence": "CC BY-SA 4.0"
+   }
+  ]
+ },
+ {
+  "name": "Dogs",
+  "pics": [
+   {
+    "name": "Golden Retriever",
+    "src": "/photos/golden-retriever.webp",
+    "at": "100% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Golden_Retriever_Dukedestiny01_drvd.jpg",
+    "by": "Dukedestiny01.jpg: \"Janneke Vreugdenhil\" derivative work: Anka Friedrich ([[User talk:Anka",
+    "licence": "Public domain"
+   },
+   {
+    "name": "Shiba Inu",
+    "src": "/photos/shiba-inu.webp",
+    "at": "5% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Taka_Shiba.jpg",
+    "by": "Takashiba at English Wikipedia",
+    "licence": "Public domain"
+   },
+   {
+    "name": "Pug",
+    "src": "/photos/pug.webp",
+    "at": "100% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Mops-duke-mopszucht-vom-maegdebrunnen.jpg",
+    "by": "Xidrep",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Siberian Husky",
+    "src": "/photos/siberian-husky.webp",
+    "at": "100% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Husky_L.jpg",
+    "by": "xJaM (talk · contribs)",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Dachshund",
+    "src": "/photos/dachshund.webp",
+    "at": "100% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:%EB%8B%A5%EC%8A%A4%ED%9B%88%ED%8A%B8(%EB%8B%A8%EB%AA%A8%EC%A2%85)_(Dachshund_(Short)).jpg",
+    "by": "Katemil94",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Corgi",
+    "src": "/photos/corgi.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Pembroke_and_Cardigan_Welsh_Corgi.jpg",
+    "by": "Dog breed facts",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "German Shepherd",
+    "src": "/photos/german-shepherd.webp",
+    "at": "0% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:German_Shepherd_-_DSC_0346_(10096362833).jpg",
+    "by": "gomagoti",
+    "licence": "CC BY-SA 2.5"
+   },
+   {
+    "name": "Border Collie",
+    "src": "/photos/border-collie.webp",
+    "at": "100% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Border_Collie_600.jpg",
+    "by": "Unknown",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Chihuahua",
+    "src": "/photos/chihuahua.webp",
+    "at": "15% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Chihuahua1_bvdb.jpg",
+    "by": "Bonnie van den Born, http://www.bonfoto.nl. The original uploader was Cwazi at Dutch Wikip",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Beagle",
+    "src": "/photos/beagle.webp",
+    "at": "0% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Beagle_600.jpg",
+    "by": "Unknown",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Samoyed",
+    "src": "/photos/samoyed-dog.webp",
+    "at": "65% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Samojed00.jpg",
+    "by": "No machine-readable author provided. Pleple2000 assumed (based on copyright claims).",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Dalmatian",
+    "src": "/photos/dalmatian-dog.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Sun_Dog_Dalmatian.jpg",
+    "by": "Bradlien",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "French Bulldog",
+    "src": "/photos/french-bulldog.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:2008-07-28_Dog_at_Frolick_Field.jpg",
+    "by": "Ildar Sagdejev (Specious)",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Rottweiler",
+    "src": "/photos/rottweiler.webp",
+    "at": "0% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Rottweiler_standing_facing_left.jpg",
+    "by": "Dr. Manfred Herrmann Allgemeiner Deutscher Rottweiler-Klub (ADRK) e.V. http://www.ADRK.de",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Poodle",
+    "src": "/photos/poodle.webp",
+    "at": "35% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Full_attention_(8067543690).jpg",
+    "by": "Tim Wilson from Blaine, MN, USA",
+    "licence": "CC BY 2.0"
+   },
+   {
+    "name": "Great Dane",
+    "src": "/photos/great-dane.webp",
+    "at": "10% 40%",
+    "page": "https://commons.wikimedia.org/wiki/File:Dog_niemiecki_%C5%BC%C3%B3%C5%82ty_LM980.jpg",
+    "by": "Lilly M",
+    "licence": "CC BY-SA 2.5"
+   }
+  ]
+ },
+ {
+  "name": "Cars",
+  "pics": [
+   {
+    "name": "Ferrari F40",
+    "src": "/photos/ferrari-f40.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:F40_Ferrari_20090509.jpg",
+    "by": "Will ainsworth",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Lamborghini Countach",
+    "src": "/photos/lamborghini-countach.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Lamborghini_Countach_-_Flickr_-_exfordy_(2)_(cropped-2).jpg",
+    "by": "Brian Snelson from Hockley, Essex, England",
+    "licence": "CC BY 2.0"
+   },
+   {
+    "name": "Porsche 911",
+    "src": "/photos/porsche-911.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Porsche_911_No_1000000,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3888).jpg",
+    "by": "Matti Blume",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Bugatti Chiron",
+    "src": "/photos/bugatti-chiron.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_1.jpg",
+    "by": "Calreyn88",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "McLaren F1",
+    "src": "/photos/mclaren-f1.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:1996_McLaren_F1_Chassis_No_63_6.1_Front.jpg",
+    "by": "Chelsea Jay",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Ford Mustang",
+    "src": "/photos/ford-mustang.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Ford_Mustang_VII_GT_Rutesheimer_Autoschau_2025_DSC_9234.jpg",
+    "by": "Alexander Migl",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Nissan GT-R",
+    "src": "/photos/nissan-gt-r.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:2009-2010_Nissan_GT-R_(R35)_coupe_01.jpg",
+    "by": "OSX",
+    "licence": "Public domain"
+   },
+   {
+    "name": "Toyota Supra",
+    "src": "/photos/toyota-supra.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:2020_Toyota_GR_Supra_(United_States).png",
+    "by": "Gold Pony",
+    "licence": "CC BY 3.0"
+   },
+   {
+    "name": "Aston Martin DB5",
+    "src": "/photos/aston-martin-db5.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Aston_Martin_DB5_(Skyfall).jpg",
+    "by": "DeFacto",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "Jaguar E-Type",
+    "src": "/photos/jaguar-e-type.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Jaguar_E-Type_Series_1_3.8_Litre_1961.jpg",
+    "by": "DeFacto",
+    "licence": "CC BY-SA 4.0"
+   },
+   {
+    "name": "DMC DeLorean",
+    "src": "/photos/dmc-delorean.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Delorean_DMC-12_side.jpg",
+    "by": "Kevin Abato, www.grenexmedia.com",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Tesla Cybertruck",
+    "src": "/photos/tesla-cybertruck.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:2024_Tesla_Cybertruck_Foundation_Series,_front_left_(Greenwich).jpg",
+    "by": "Mr.choppers",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Mini",
+    "src": "/photos/mini.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Morris_Mini-Minor_1959_(621_AOK).jpg",
+    "by": "DeFacto",
+    "licence": "CC BY-SA 2.5"
+   },
+   {
+    "name": "Volkswagen Beetle",
+    "src": "/photos/volkswagen-beetle.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:VW_K%C3%A4fer_Baujahr_1966.jpg",
+    "by": "Vwexport1300",
+    "licence": "CC BY-SA 3.0"
+   },
+   {
+    "name": "Dodge Viper",
+    "src": "/photos/dodge-viper.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:%22_14_Fiat-Chrysler_SRT_Viper_GTS_(cropped).jpg",
+    "by": "Patrick Corcoran",
+    "licence": "CC BY 2.0 it"
+   },
+   {
+    "name": "Mercedes-Benz 300 SL",
+    "src": "/photos/mercedes-benz-300-sl.webp",
+    "at": "50% 50%",
+    "page": "https://commons.wikimedia.org/wiki/File:Fox_Classic_Car_Collection,_2008_(02).JPG",
+    "by": "Bahnfrend",
+    "licence": "CC BY-SA 4.0"
+   }
+  ]
+ }
+]

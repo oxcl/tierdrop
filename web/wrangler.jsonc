@@ -10,7 +10,7 @@
     "html_handling": "none",
     "not_found_handling": "none",
     // Pages and the API run the Worker. These folders are plain files, which are free to serve.
-    "run_worker_first": ["/*", "!/assets/*", "!/e/*", "!/logo/*", "!/s/*", "!/fonts/*", "!/icon.svg"]
+    "run_worker_first": ["/*", "!/assets/*", "!/e/*", "!/logo/*", "!/s/*", "!/fonts/*", "!/photos/*", "!/icon.svg"]
   },
   // The only address. This also turns the workers.dev one off.
   "routes": [{ "pattern": "tierdrop.digga.pw", "custom_domain": true }],

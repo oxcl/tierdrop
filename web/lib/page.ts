@@ -8,7 +8,7 @@ export type View =
   | { kind: "result"; result: Result; mine: boolean; fresh: boolean }
   | { kind: "group"; result: GroupResult; name?: string }
   | { kind: "party"; party: Party; name: string }
-  | { kind: "create" } | { kind: "me" } | { kind: "privacy" } | { kind: "terms" } | { kind: "gone" } | { kind: "noparty" };
+  | { kind: "create" } | { kind: "games" } | { kind: "me" } | { kind: "privacy" } | { kind: "terms" } | { kind: "gone" } | { kind: "noparty" };
 
 export type Page = {
   view: View;
