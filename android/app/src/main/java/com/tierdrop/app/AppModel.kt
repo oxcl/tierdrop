@@ -28,6 +28,7 @@ sealed interface Screen {
 class AppModel(app: Application) : AndroidViewModel(app) {
     val api = (app as TierdropApp).api
     val sounds = (app as TierdropApp).sounds
+    val ads = (app as TierdropApp).ads
     val own = OwnPhotos(app)
     val stack = mutableStateListOf<Screen>(Screen.Home)
     var ours by mutableStateOf(emptyList<PhotoSet>())

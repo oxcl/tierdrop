@@ -15,5 +15,5 @@ export type Page = {
   /** Where this page really lives, when that isn't what was asked for. */
   path: string;
   title: string;
-  site: { origin: string; host: string; contact: string; ads: { client: string; slot: string } | null };
+  site: { origin: string; host: string; contact: string; ads: { client: string; slot: string; /** Full-screen ones after a game, too. */ full: boolean } | null };
 };

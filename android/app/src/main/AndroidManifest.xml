@@ -12,6 +12,7 @@
         android:dataExtractionRules="@xml/no_backup"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admob}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

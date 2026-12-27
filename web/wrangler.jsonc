@@ -26,6 +26,8 @@
     // With only the first, Google can check the site but no ads show. Neither is a secret.
     "ADSENSE_CLIENT": "",
     "ADSENSE_SLOT": "",
+    // "on" once Google lets this account show full-screen ads in games (H5 Games Ads).
+    "ADSENSE_FULL": "",
     // SHA-256 of the Android signing key (Play Console > App integrity) so links open the app.
     "ANDROID_CERT_SHA256": ""
   },

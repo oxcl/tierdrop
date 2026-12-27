@@ -57,7 +57,7 @@ async function find(c: Ctx, path: string, search: string): Promise<{ page: Page;
     if (hit) { found = await load(c, decodeURIComponent(hit[1] ?? ""), new URLSearchParams(search), hit[2] ?? ""); break; }
   }
   const id = publisher(c.env);
-  const ads = id ? { client: `ca-${id}`, slot: c.env.ADSENSE_SLOT } : null;
+  const ads = id ? { client: `ca-${id}`, slot: c.env.ADSENSE_SLOT, full: c.env.ADSENSE_FULL === "on" } : null;
   return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: who's your number one?", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
 }
 

@@ -96,16 +96,18 @@ private fun Recap(set: PhotoSet, r: Round, game: Game) {
             Photo(x.pic, Modifier.fillMaxSize(), 0)
             if (x.crowd != null) Pill("${x.crowd}%", Modifier.align(Alignment.BottomCenter).padding(4.dp), Color.White, 11)
         }
-    } else for (row in tiles.chunked(game.across(tiles.size))) Tiles(row, Modifier.fillMaxWidth().height(124.dp), if (row.size > 4) 0 else 12)
+    } else for (row in tiles.chunked(game.across(tiles.size))) Tiles(row, Modifier.fillMaxWidth().height(124.dp), if (row.size > 3) 0 else 12)
 }
 
 /** The end of a mix: who won, and how it came to that. Others see the same when they open a shared one, and then [name] says whose it is. */
 @Composable
-fun Finale(set: PhotoSet, rounds: List<Round>, top: Int, share: Int? = null, name: String? = null, vs: Shared? = null, foot: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().background(C.bg)) {
+fun Finale(set: PhotoSet, rounds: List<Round>, top: Int, share: Int? = null, name: String? = null, vs: Shared? = null, ads: Boolean = false, foot: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().background(C.bg)) {
     val high = maxHeight * .74f
     val pic = set.pics[top]
     var under by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    val foots = with(LocalDensity.current) { under.toDp() }
+    // Nothing may cover an ad, so then it all ends where the buttons begin instead of going on behind them.
+    Column(Modifier.fillMaxSize().padding(bottom = if (ads) foots else 0.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(high)) {
             // A wide photo sits above the words instead of behind them.
             Photos(pic, Modifier.fillMaxWidth().height(if (pic.wide) high * .72f else high), 0, dots = Alignment.TopCenter, dotsIn = PaddingValues(top = 86.dp))
@@ -129,7 +131,7 @@ fun Finale(set: PhotoSet, rounds: List<Round>, top: Int, share: Int? = null, nam
             }
             if (rounds.any { r -> r.crowd.any { it != null } }) Words("The numbers: how many people did the same", size = 13, color = C.faint)
         }
-        Spacer(Modifier.height(with(LocalDensity.current) { under.toDp() }))
+        if (ads) Banner() else Spacer(Modifier.height(foots))
     }
     Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { under = it.height }.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .35f to C.bg, 1f to C.bg)).navigationBarsPadding().padding(14.dp, 34.dp, 14.dp, 10.dp), Alignment.Center) { Box(Modifier.widthIn(max = 640.dp)) { foot() } }
 }

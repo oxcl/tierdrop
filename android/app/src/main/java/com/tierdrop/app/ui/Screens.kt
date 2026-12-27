@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -261,17 +262,19 @@ private fun Play(m: AppModel, g: Go, fx: Fx) {
     var failed by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     val mine = g.set.id == MINE
+    val activity = LocalActivity.current
+    fun after(go: () -> Unit) = m.ads.between(activity, go)
     LaunchedEffect(g.over, tries) {
         if (!g.over || mine || saved != null) return@LaunchedEffect
         failed = false
         try { saved = m.api.save(g.set.id, g.rounds) } catch (e: Exception) { e.say(); failed = true }
     }
     Box(Modifier.fillMaxSize()) {
-        if (g.over) Finale(g.set, saved?.rounds ?: g.rounds, best(g.rounds), saved?.share, vs = g.vs) {
+        if (g.over) Finale(g.set, saved?.rounds ?: g.rounds, best(g.rounds), saved?.share, vs = g.vs, ads = m.ads.ready) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val r = saved
                 if (r != null) Share(m, r) else if (mine) Btn("Get a link", Modifier.fillMaxWidth()) { m.replace(Screen.Create) } else Btn(if (failed) "Not saved. Try again" else "Share", Modifier.fillMaxWidth(), enabled = failed) { tries++ }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Again", Modifier.weight(1f), quiet = true) { m.sounds.play("swoosh"); m.again(g) }; Btn("More", Modifier.weight(1f), quiet = true) { m.home() } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Again", Modifier.weight(1f), quiet = true) { after { m.sounds.play("swoosh"); m.again(g) } }; Btn("More", Modifier.weight(1f), quiet = true) { after(m::home) } }
             }
         }
         else key(g.rounds.size) {
@@ -282,7 +285,7 @@ private fun Play(m: AppModel, g: Go, fx: Fx) {
                 if (g.over) { m.sounds.buzz(30, 50, 30, 50, 90); fx.party() }
             } })
         }
-        Bar(if (!g.over && g.ready) g.game.title else "", m::back)
+        Bar(if (!g.over && g.ready) g.game.title else "", { if (g.over) after(m::back) else m.back() })
         if (!g.over && g.games.size > 1) Row(Modifier.statusBarsPadding().padding(10.dp, 2.dp).fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
             for (k in g.games.indices) Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp)).background(if (k < g.rounds.size) Color.White else if (k == g.rounds.size) C.pink else Color(0x40FFFFFF)))
         }
@@ -333,7 +336,7 @@ private fun Opened(m: AppModel, id: String) {
     val it = r
     Warm(it?.set)
     Box(Modifier.fillMaxSize()) {
-        if (it != null) Finale(it.set, it.rounds, it.best, it.share, it.name) {
+        if (it != null) Finale(it.set, it.rounds, it.best, it.share, it.name, ads = m.ads.ready) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("My turn", Modifier.weight(1f)) { m.sounds.play("swoosh"); m.replace(Screen.Play(Go(it.set, it))) }
                 Btn("More", Modifier.weight(1f), quiet = true) { m.home() }
@@ -475,6 +478,7 @@ private fun Plus(text: String, onClick: () -> Unit) = Tap(onClick, Modifier.fill
 
 @Composable
 private fun You(m: AppModel) {
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var me by remember { mutableStateOf<Me?>(null) }
@@ -503,7 +507,7 @@ private fun You(m: AppModel) {
         if (d.results.isEmpty()) Words("Nothing yet.", color = C.faint)
         Tiles(d.results) { r -> Tap({ m.open(Screen.Result(r.id)) }, Modifier.fillMaxSize(), r.set) { Photo(r.top.copy(name = r.set, more = emptyList()), Modifier.fillMaxSize()) } }
         Tap({ sure = "Delete your name, sets, photos and results? This can't be undone." to { m.api.deleteMe(); m.keep(null); m.home(); m.load() } }, Modifier.padding(top = 20.dp).height(48.dp)) { Words("Delete all my data", size = 15, color = C.bad) }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { for ((t, p) in listOf("Privacy" to "privacy", "Terms" to "terms")) Tap({ browse(context, "${BuildConfig.BASE_URL}/$p") }, Modifier.height(48.dp)) { Words(t, size = 14, color = C.faint) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { for ((t, p) in listOf("Privacy" to "privacy", "Terms" to "terms")) Tap({ browse(context, "${BuildConfig.BASE_URL}/$p") }, Modifier.height(48.dp)) { Words(t, size = 14, color = C.faint) }; if (m.ads.choices && activity != null) Tap({ m.ads.choose(activity) }, Modifier.height(48.dp)) { Words("Ad choices", size = 14, color = C.faint) } }
     }
     sure?.let { (ask, work) -> AlertDialog({ sure = null }, containerColor = C.sheet, title = { Words(ask, size = 18) }, confirmButton = { Btn("Delete") { sure = null; act(work) } }, dismissButton = { Btn("Keep", quiet = true) { sure = null } }) }
 }

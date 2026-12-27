@@ -13,6 +13,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 class TierdropApp : Application(), SingletonImageLoader.Factory {
     val api by lazy { Api(this) }
     val sounds by lazy { Sounds(this) }
+    val ads by lazy { Ads(this) }
 
     override fun newImageLoader(context: PlatformContext) =
         ImageLoader.Builder(context).memoryCache { MemoryCache.Builder().maxSizePercent(context, .35).build() }

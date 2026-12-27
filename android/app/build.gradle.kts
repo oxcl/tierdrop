@@ -26,6 +26,11 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["host"] = URI(liveUrl).host
+        val admob = { name: String -> providers.gradleProperty("tierdrop.admob.$name").get().trim() }
+        manifestPlaceholders["admob"] = admob("app")
+        buildConfigField("String", "ADMOB_APP", "\"${admob("app")}\"")
+        buildConfigField("String", "ADMOB_FULL", "\"${admob("full")}\"")
+        buildConfigField("String", "ADMOB_BANNER", "\"${admob("banner")}\"")
     }
     signingConfigs {
         if (signing != null) create("release") {
@@ -72,6 +77,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-gif:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")

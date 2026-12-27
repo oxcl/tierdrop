@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent.data?.let(model::link)
+        model.ads.start(this)
         setContent { MaterialTheme(darkColorScheme(primary = C.pink, surface = C.sheet, background = C.bg)) { Surface(color = C.bg) { App(model) } } }
     }
 

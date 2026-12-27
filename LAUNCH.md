@@ -46,6 +46,7 @@ Then add two repository secrets on GitHub, under Settings > Secrets and variable
 The app targets Android 16 (API 36), which Google Play has required since 31 August 2026.
 
 ## Ads
+### On the website
 The website is ready for AdSense. Ads show on the front page, on every list and below a finished result, never during a game. Until step 4 nothing from Google is loaded.
 
 1. Google reviews a whole domain, like `example.com`, and looks for `ads.txt` there. So `example.com` itself has to show this site or send people to it, `/ads.txt` included.
@@ -55,4 +56,14 @@ The website is ready for AdSense. Ads show on the front page, on every list and 
 
 Never tap your own ads, and don't ask others to. Google closes accounts for that.
 
-**App:** AdSense is only for websites. The app needs AdMob, which isn't wired up: the Google Mobile Ads SDK with a banner on the result screen, a consent message, and an update to Play's data safety form.
+5. Full-screen ads after a game are a separate programme, H5 Games Ads. Apply at https://adsense.google.com/start/h5-beta/ and set `ADSENSE_FULL` to `on` once you're in. Google decides who gets it.
+
+### In the app
+AdSense is only for websites, so the app uses AdMob: a big banner below a result, and a full-screen ad, often a video, when someone leaves a finished game, at most once a minute. It shows Google's own test ads until you do this:
+
+1. Make an account at https://admob.google.com and add the Android app.
+2. Make two ad units: an interstitial, and a banner. Put their numbers and the app's in `android/gradle.properties`, under `tierdrop.admob`. The next build has real ads.
+3. Under Privacy & messaging, publish the message for European visitors. The app shows it by itself.
+4. Don't open a build with real ads to test: register your phone as a test device in AdMob first.
+5. In Play Console, say that the app has ads and uses the advertising ID, and fill in the data safety form. Google lists what its ads library collects.
+6. AdMob wants an `app-ads.txt` with the same line as `ads.txt`, at the root of the developer website in your Play listing.

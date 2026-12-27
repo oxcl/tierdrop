@@ -6,6 +6,7 @@ import { type Round, best, nextDeal } from "@/lib/mix";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
 import { Link, useRouter, useSite } from "@/lib/router";
+import { between } from "@/lib/ads";
 import { buzz, play, wake } from "@/lib/sound";
 import { OURS, type PhotoSet, type Pic, ourSet, toCard } from "@/lib/types";
 import { Ad } from "./Ad";
@@ -105,17 +106,19 @@ function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () 
     setFailed(false);
     await api<Shared>("/results", "POST", { set: set.id, rounds: all }).then(setSaved, () => setFailed(true));
   };
+  const { ads } = useSite();
+  const router = useRouter();
   const g = gameOf(mix[Math.min(at, mix.length - 1)])!;
   const Game = PLAY[g.id];
   return (
     <main className="arc" onPointerDown={wake}>
-      <header><button aria-label="Leave" onClick={leave}>✕</button><b>{!over && ready ? g.name : ""}</b></header>
+      <header><button aria-label="Leave" onClick={() => (over ? between(ads, leave) : leave())}>✕</button><b>{!over && ready ? g.name : ""}</b></header>
       {!over && mix.length > 1 && <div className="m-steps" aria-hidden="true">{mix.map((_, k) => <i key={k} className={k < at ? "done" : k === at ? "on" : ""} />)}</div>}
       {over ? <>
         <Finale set={set} rounds={saved?.rounds ?? rounds} top={best(rounds)} share={saved?.share} vs={vs} />
         <footer>
           {saved ? <Share result={saved} /> : set.id === "mine" ? <Link className="a-btn" href="/create">Get a link</Link> : <button className="a-btn" disabled={!failed} onClick={() => void save(rounds)}>{failed ? "Not saved. Try again" : "Share"}</button>}
-          <button className="a-btn quiet" onClick={again}>Again</button><Link className="a-btn quiet" href="/">More</Link>
+          <button className="a-btn quiet" onClick={() => between(ads, again)}>Again</button><Link className="a-btn quiet" href="/" onClick={(e) => { e.preventDefault(); between(ads, () => router.push("/")); }}>More</Link>
         </footer>
       </> : !ready || !deal ? <Next key={at} at={at} of={mix.length} name={g.name} line={g.line} last={at > 0 && at === mix.length - 1 && crowns(g.id)} pic={at ? set.pics[best(rounds)] : set.pics[deal?.[0] ?? 0]} go={() => { play("swoosh"); setReady(true); }} />
         : <Game key={at} pics={deal.map((k) => set.pics[k])} fixed={!!vs} end={(rows, dealt) => {

@@ -65,7 +65,7 @@ describe("api", () => {
     expect(await get("/ads.txt")).toBe("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
     const home = await get("/");
     expect([home.includes('<meta name="google-adsense-account" content="ca-pub-1234567890123456" />'), home.includes('data-ad-slot="1234567890"')]).toEqual([true, true]);
-    expect((await get("/privacy")).includes("Google AdSense")).toBe(true);
+    expect((await get("/privacy")).includes("AdSense on the website")).toBe(true);
     // The first page of a game has none.
     expect((await get("/set/women/play")).includes("data-ad-slot")).toBe(false);
   });
