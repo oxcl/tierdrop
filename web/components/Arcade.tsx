@@ -1,12 +1,39 @@
-import { type PointerEvent as Touch, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useRef, useState } from "react";
 import { nameFrom } from "@/lib/names";
 import sets from "@/lib/photos.json";
 import { buzz, play, wake } from "@/lib/sound";
 import "./arcade.css";
 
 /** Games on trial. The page isn't linked from anywhere, and nothing played here is saved. */
-type Pic = { name: string; src: string; at?: string };
+/** tiny: a blurred preview that comes with the page, for the moment before the photo is there. */
+type Pic = { name: string; src: string; at?: string; tiny?: string };
 type Game = { id: string; name: string; line: string; min: number; Play: (p: { pics: Pic[]; end: (e: ReactNode) => void }) => ReactNode };
+
+/** Photos that are loaded and unpacked, held on to so the browser keeps them ready to paint. */
+const ready = new Map<string, HTMLImageElement>();
+function warm(pics: Pic[]) {
+  for (const { src } of pics) {
+    if (ready.has(src)) continue;
+    const img = new Image();
+    img.src = src;
+    ready.set(src, img);
+    img.decode().catch(() => ready.delete(src));
+  }
+}
+/** A phone's own photos are huge and slow to paint, so the games use smaller copies. */
+async function shrink(file: File): Promise<Pic> {
+  let blob: Blob = file;
+  try {
+    const full = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const z = Math.min(1, 1200 / Math.max(full.width, full.height));
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(full.width * z), height: Math.round(full.height * z) });
+    canvas.getContext("2d")!.drawImage(full, 0, 0, canvas.width, canvas.height);
+    full.close();
+    // JPEG has no see-through parts, so other kinds of files stay as they are.
+    if (z < 1 && file.type === "image/jpeg") blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), "image/jpeg", 0.85));
+  } catch {}
+  return { name: nameFrom(file.name), src: URL.createObjectURL(blob), at: "50% 25%" };
+}
 
 const shuffle = <T,>(list: T[]) => {
   const a = [...list];
@@ -14,7 +41,7 @@ const shuffle = <T,>(list: T[]) => {
   return a;
 };
 const Photo = ({ pic, className = "", children }: { pic: Pic; className?: string; children?: ReactNode }) => (
-  <span className={`ph ${className}`}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} />{pic.name && <b>{pic.name}</b>}{children}</span>
+  <span className={`ph ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" />{pic.name && <b>{pic.name}</b>}{children}</span>
 );
 const Winner = ({ pic, title, children }: { pic: Pic; title: string; children?: ReactNode }) => (
   <div className="a-win"><Photo pic={{ ...pic, name: "" }} /><div><small>{title}</small><h1>{pic.name}</h1>{children}</div></div>
@@ -25,20 +52,29 @@ const Strip = ({ rows }: { rows: { label: ReactNode; pic: Pic; color?: string }[
 
 // --- two at a time ------------------------------------------------------------------------------
 
-/** Two photos that fill the screen. The pick takes over for a moment before the next pair. */
-function Versus({ pair, note, onPick, badge }: { pair: [Pic, Pic]; note: string; onPick: (k: number) => void; badge?: ReactNode[] }) {
+/**
+ * Two photos that fill the screen. The pick grows and pushes the other one off. Then the next pair closes over it,
+ * or, when the winner `stays`, it makes room for the next challenger. `round` is announced when it changes.
+ */
+function Versus({ pair, note, onPick, badge, stays, round }: { pair: [Pic, Pic]; note: string; onPick: (k: number) => void; badge?: ReactNode[]; stays?: boolean; round?: string }) {
   const [won, setWon] = useState<number | null>(null);
+  const [before, setBefore] = useState<{ n: number; pic: Pic | null; round?: string }>({ n: 0, pic: null, round });
+  const latest = useRef(onPick);
+  latest.current = onPick;
   useEffect(() => {
     if (won === null) return;
-    const t = setTimeout(() => { setWon(null); onPick(won); }, 620);
+    const t = setTimeout(() => { setBefore({ n: before.n + 1, pic: pair[won], round }); setWon(null); latest.current(won); }, 640);
     return () => clearTimeout(t);
   }, [won]);
+  const announce = before.n > 0 && before.round !== round ? round : undefined;
   return (
-    <div className="a-vs">
+    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "wait" : ""}`}>
+      {!stays && before.pic && won === null && <div className="under"><Photo pic={before.pic} /></div>}
+      {announce && won === null && <h2 key={announce}>{announce}</h2>}
       {pair.map((p, k) => (
-        <button key={p.src} className={won === null ? "" : won === k ? "won" : "lost"} disabled={won !== null} onClick={() => { play("pick"); buzz(); setWon(k); }}><Photo pic={p}>{badge?.[k]}</Photo></button>
+        <button key={stays ? p.src : `${before.n}-${k}`} className={won === null ? "" : won === k ? "a-won" : "a-lost"} disabled={won !== null} onClick={() => { play("pick"); buzz(); setWon(k); }}><Photo pic={p}>{badge?.[k]}</Photo></button>
       ))}
-      <em className={won === null ? "" : "gone"}>{note}</em>
+      <em key={note} className={won === null ? "" : "gone"}>{note}</em>
     </div>
   );
 }
@@ -48,8 +84,8 @@ function Knockout({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const [through, setThrough] = useState<Pic[]>([]);
   const [out, setOut] = useState<Pic[]>([]);
   const k = through.length * 2;
-  const name = round.length === 2 ? "Final" : round.length === 4 ? "Semi-final" : `Round of ${round.length}`;
-  return <Versus pair={[round[k], round[k + 1]]} note={round.length === 2 ? name : `${name} · ${k / 2 + 1}/${round.length / 2}`} onPick={(w) => {
+  const name = round.length === 2 ? "Final" : round.length === 4 ? "Semi-final" : round.length === 8 ? "Quarter-final" : `Round of ${round.length}`;
+  return <Versus round={name} pair={[round[k], round[k + 1]]} note={round.length === 2 ? name : `${name} · ${k / 2 + 1}/${round.length / 2}`} onPick={(w) => {
     const [win, lose] = [round[k + w], round[k + 1 - w]];
     const beaten = [lose, ...out];
     setOut(beaten);
@@ -65,7 +101,7 @@ function King({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const [streak, setStreak] = useState(0);
   const [reigns, setReigns] = useState<{ pic: Pic; n: number }[]>([]);
   const crown = (k: number) => (k === king ? <i key="c" className="a-crown">👑 {streak} in a row</i> : null);
-  return <Versus pair={pair} badge={[crown(0), crown(1)]} note={king < 0 ? "Who starts on the throne?" : `${pics.length - n + 1} left to face`} onPick={(w) => {
+  return <Versus stays pair={pair} badge={[crown(0), crown(1)]} note={king < 0 ? "Who starts on the throne?" : `${pics.length - n + 1} left to face`} onPick={(w) => {
     const held = w === king;
     const now = held ? streak + 1 : 1;
     const past = held || king < 0 ? reigns : [...reigns, { pic: pair[king], n: streak }];
@@ -170,35 +206,38 @@ function Rank({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
 }
 
 const FATE = [{ label: "Fuck", color: "#ff3d7f" }, { label: "Marry", color: "#ffc53d" }, { label: "Kill", color: "#5b6078" }];
+/** Asks for one at a time. The last one standing has no say in it. */
 function Fmk({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const rounds = Math.min(5, Math.floor(pics.length / 3));
   const [all, setAll] = useState<number[][]>([]);
-  const [fate, setFate] = useState<(number | null)[]>([null, null, null]);
+  // Who gets which fate, by place on the screen.
+  const [who, setWho] = useState<(number | null)[]>([null, null, null]);
   const three = pics.slice(all.length * 3, all.length * 3 + 3);
-  const ready = !fate.includes(null);
-  const give = (who: number, what: number) => {
-    const next = [...fate];
-    const before = next.indexOf(what);
-    // Taken already: the two trade places.
-    if (before >= 0) next[before] = next[who];
-    next[who] = before === who ? null : what;
-    // Only one left means only one choice.
-    if (next.filter((x) => x === null).length === 1 && before < 0) next[next.indexOf(null)] = [0, 1, 2].find((x) => !next.includes(x))!;
-    play("pick", 1.1 - what * 0.15); buzz(); setFate(next);
+  const asking = who.indexOf(null);
+  const done = asking < 0;
+  const tap = (k: number) => {
+    const has = who.indexOf(k);
+    // Tapping someone again takes it back, and whoever was left over gets another chance.
+    if (has >= 0) { play("tap"); return setWho(who.map((x, f) => (f === has || (done && f === 2) ? null : x))); }
+    const next = [...who];
+    next[asking] = k;
+    const left = [0, 1, 2].filter((x) => !next.includes(x));
+    if (left.length === 1) next[next.indexOf(null)] = left[0];
+    play(left.length === 1 ? "drop" : "pick"); buzz(); setWho(next);
   };
   return (
     <div className="a-fmk">
-      {three.map((p, k) => (
-        <div key={p.src} className={fate[k] === null ? "" : `f${fate[k]}`}><Photo pic={p} />
-          <span>{FATE.map((f, w) => <button key={w} className={fate[k] === w ? "on" : ""} aria-pressed={fate[k] === w} style={fate[k] === w ? { background: f.color } : undefined} onClick={() => give(k, w)}>{f.label}</button>)}</span>
-        </div>
-      ))}
-      <button className="a-btn" disabled={!ready} onClick={() => {
-        const next = [...all, fate as number[]];
-        if (next.length < rounds) { play("swoosh"); setAll(next); setFate([null, null, null]); return; }
+      <h2 key={`${all.length}-${asking}`}>{done ? "Tap anyone to change your mind" : <>Who would you <b style={{ color: ["#ff5c94", "#ffc53d", "#aab0cc"][asking] }}>{FATE[asking].label.toLowerCase()}</b>?</>}</h2>
+      {three.map((p, k) => {
+        const f = who.indexOf(k);
+        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={() => tap(k)}><Photo pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photo></button>;
+      })}
+      <button className="a-btn" disabled={!done} onClick={() => {
+        const next = [...all, who as number[]];
+        if (next.length < rounds) { play("swoosh"); setAll(next); setWho([null, null, null]); return; }
         play("win");
-        end(<div className="a-sum"><h1>No regrets?</h1>{next.map((f, r) => <Strip key={r} rows={FATE.map((x, w) => ({ pic: pics[r * 3 + f.indexOf(w)], ...x }))} />)}</div>);
-      }}>{ready ? (all.length + 1 < rounds ? `Next three (${all.length + 1}/${rounds})` : "Done") : `Fuck, marry, kill · ${all.length + 1}/${rounds}`}</button>
+        end(<div className="a-sum"><h1>No regrets?</h1>{next.map((w, r) => <Strip key={r} rows={FATE.map((x, f) => ({ pic: pics[r * 3 + w[f]], ...x }))} />)}</div>);
+      }}>{done ? (all.length + 1 < rounds ? "Next three" : "See them all") : `${all.length + 1} of ${rounds}`}</button>
     </div>
   );
 }
@@ -210,8 +249,7 @@ function Team({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const [no, setNo] = useState(-1);
   const price = (k: number) => 5 - Math.floor(k / wide);
   const left = 15 - team.reduce((s, k) => s + price(k), 0);
-  // The rest of the team still has to be paid for, at a dollar each.
-  const canPay = (k: number) => team.length < 5 && price(k) <= left - (4 - team.length);
+  const canPay = (k: number) => price(k) <= left;
   const tap = (k: number) => {
     if (team.includes(k)) { play("tap"); return setTeam(team.filter((x) => x !== k)); }
     if (!canPay(k)) { play("drop", 0.7); buzz([20, 40, 20]); setNo(k); setTimeout(() => setNo(-1), 400); return; }
@@ -219,39 +257,53 @@ function Team({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   };
   return (
     <div className="a-team">
-      <h2><b>${left}</b> left<small>{team.length}/5 picked</small></h2>
+      <h2><b>${left}</b> left<small>{team.length ? `${team.length} on your team` : "Spend it however you like"}</small></h2>
       <div className="a-shop" style={{ gridTemplateColumns: `auto repeat(${wide}, 1fr)` }}>
         {shop.map((p, k) => [k % wide === 0 && <strong key={`p${k}`}>${price(k)}</strong>,
-          <button key={p.src} aria-pressed={team.includes(k)} className={`${team.includes(k) ? "in" : !canPay(k) ? "dear" : ""} ${no === k ? "no" : ""}`} onClick={() => tap(k)}><Photo pic={p} /></button>])}
+          <button key={p.src} aria-pressed={team.includes(k)} className={`${team.includes(k) ? "in" : !canPay(k) ? "dear" : ""} ${no === k ? "no" : ""}`} onClick={() => tap(k)}><Photo pic={p} />{team.includes(k) && <i>✓</i>}</button>])}
       </div>
-      {team.length === 5
-        ? <button className="a-btn" onClick={() => { play("win"); const t = [...team].sort((a, b) => a - b); end(<div className="a-sum"><h1>My $15 team</h1><Strip rows={t.map((k) => ({ pic: shop[k], label: `$${price(k)}`, color: "#1f9d55" }))} />{left > 0 && <p>${left} left over. Interesting.</p>}</div>); }}>That's my team</button>
+      {team.length > 0
+        ? <button className="a-btn" onClick={() => { play("win"); const t = [...team].sort((a, b) => a - b); end(<div className="a-sum"><h1>My $15 team</h1><Strip rows={t.map((k) => ({ pic: shop[k], label: `$${price(k)}`, color: "#1f9d55" }))} />{left > 0 && <p>${left} left over. Interesting.</p>}</div>); }}>{left ? "That's my team" : "All spent. That's my team"}</button>
         : <button className="a-btn quiet" onClick={() => { play("roll"); setShop(shuffle(pics).slice(0, wide * 5)); setTeam([]); }}>Shuffle the prices</button>}
     </div>
   );
 }
 
+/** Nobody moves: whoever goes falls off the screen and leaves their number behind. */
 function Last({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const nine = pics.slice(0, 9);
   const [out, setOut] = useState<number[]>([]);
-  const alive = nine.map((_, k) => k).filter((k) => !out.includes(k));
-  const cols = alive.length > 6 ? 3 : alive.length > 2 ? 2 : 1;
+  const [zoom, setZoom] = useState<{ pic: Pic; from: DOMRect } | null>(null);
+  const cells = useRef<(HTMLButtonElement | null)[]>([]);
+  const left = nine.length - out.length;
+  const over = left === 1;
+  const last = nine.findIndex((_, k) => !out.includes(k));
+  useEffect(() => {
+    if (!over) return;
+    // The last one falls first, then the survivor grows from where they stood.
+    const a = setTimeout(() => { play("win"); buzz([20, 40, 60]); setZoom({ pic: nine[last], from: cells.current[last]!.getBoundingClientRect() }); }, 480);
+    const b = setTimeout(() => end(<Winner pic={nine[last]} title="Last one standing"><Strip rows={[...out].reverse().map((x, n) => ({ pic: nine[x], label: n + 2 }))} /></Winner>), 1080);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [over]);
   return (
     <div className="a-last">
-      <h2>{alive.length === 2 ? "One has to go" : "Who leaves?"}<small>{alive.length} left</small></h2>
-      <div style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-        {alive.map((k) => <button key={k} onClick={() => {
-          play("drop", 0.7 + out.length * 0.05); buzz(20);
-          const gone = [...out, k];
-          setOut(gone);
-          if (gone.length === nine.length - 1) {
-            play("win");
-            const last = nine.findIndex((_, x) => !gone.includes(x));
-            end(<Winner pic={nine[last]} title="Last one standing"><Strip rows={[...gone].reverse().map((x, n) => ({ pic: nine[x], label: n + 2 }))} /></Winner>);
-          }
-        }}><Photo pic={nine[k]} /></button>)}
+      <h2>{over ? "And then there was one" : left === 2 ? "One has to go" : "Who leaves?"}<small>{out.length ? "Tap a number to bring them back" : "Tap someone to send them home"}</small></h2>
+      <div>
+        {nine.map((p, k) => {
+          const gone = out.indexOf(k);
+          return (
+            <button key={p.src} ref={(el) => { cells.current[k] = el; }} disabled={over} className={gone < 0 ? "" : "gone-home"} aria-label={gone < 0 ? p.name : `Bring back ${p.name}`} onClick={() => {
+              if (gone >= 0) { play("swoosh"); return setOut(out.filter((x) => x !== k)); }
+              play("drop", 0.7 + out.length * 0.05); buzz(20);
+              setOut([...out, k]);
+            }}>
+              <strong>{gone < 0 ? "" : nine.length - gone}</strong>
+              <Photo pic={p} className={k % 2 ? "right" : "left"} />
+            </button>
+          );
+        })}
       </div>
-      <button className="a-btn quiet" disabled={!out.length} onClick={() => { play("tap"); setOut(out.slice(0, -1)); }}>{out.length ? `Bring back ${nine[out[out.length - 1]].name || "the last one"}` : "Tap someone to send them home"}</button>
+      {zoom && <div className="a-zoom" style={{ "--x": `${zoom.from.left}px`, "--y": `${zoom.from.top}px`, "--w": `${zoom.from.width}px`, "--h": `${zoom.from.height}px` } as CSSProperties}><Photo pic={{ ...zoom.pic, name: "" }} /></div>}
     </div>
   );
 }
@@ -291,7 +343,7 @@ function Tug({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
 const GAMES: Game[] = [
   { id: "knockout", name: "Knockout", line: "Two in, one stays. Down to a winner.", min: 4, Play: Knockout },
   { id: "fmk", name: "Fuck, Marry, Kill", line: "Three at a time. No skipping.", min: 3, Play: Fmk },
-  { id: "team", name: "$15 team", line: "Five picks, fifteen dollars.", min: 10, Play: Team },
+  { id: "team", name: "$15 team", line: "Fifteen dollars. Three stars, or a crowd?", min: 10, Play: Team },
   { id: "last", name: "Last one standing", line: "Nine in the room. Send one home at a time.", min: 9, Play: Last },
   { id: "rank", name: "Rank them", line: "One by one. Move them as often as you like.", min: 6, Play: Rank },
   { id: "mini", name: "Mini tier list", line: "Five tiers, only one spot in each.", min: 5, Play: Mini },
@@ -305,8 +357,14 @@ export function Arcade() {
   const [game, setGame] = useState<Game | null>(null);
   const [run, setRun] = useState<{ key: number; pics: Pic[] }>({ key: 0, pics: [] });
   const [result, setResult] = useState<ReactNode>(null);
+  const [busy, setBusy] = useState(false);
   const pics: Pic[] = set < 0 ? mine : (sets[set]?.pics ?? []);
-  const start = (g: Game) => { wake(); play("swoosh"); setResult(null); setRun({ key: run.key + 1, pics: shuffle(pics) }); setGame(g); scrollTo(0, 0); };
+  // Starts loading as soon as a set is on screen, well before the first game.
+  useEffect(() => warm(pics), [set, mine]);
+  const start = (g: Game) => {
+    wake();
+    play("swoosh"); setResult(null); setRun({ key: run.key + 1, pics: shuffle(pics) }); setGame(g); scrollTo(0, 0);
+  };
   if (game) return (
     <main className="arc" key={run.key}>
       <header><button aria-label="Leave" onClick={() => setGame(null)}>✕</button><b>{game.name}</b></header>
@@ -319,13 +377,16 @@ export function Arcade() {
       <h1>Pick your people. Pick a game.</h1>
       <div className="a-sets">
         {sets.map((s, k) => <button key={s.name} aria-pressed={set === k} onClick={() => setSet(k)}><Photo pic={{ ...s.pics[0], name: s.name }} /></button>)}
-        <label className={set < 0 ? "on" : ""}><input type="file" accept="image/*" multiple onChange={(e) => {
+        <label className={set < 0 ? "on" : ""}><input type="file" accept="image/*" multiple onChange={async (e) => {
           const files = [...(e.target.files ?? [])];
           if (!files.length) return;
-          mine.forEach((p) => URL.revokeObjectURL(p.src));
-          setMine(files.map((f) => ({ name: nameFrom(f.name), src: URL.createObjectURL(f), at: "50% 25%" })));
-          setSet(-1);
-        }} /><strong>{mine.length ? `My ${mine.length} photos` : "+ My photos"}</strong><small>They stay on this phone</small></label>
+          setBusy(true);
+          mine.forEach((p) => { ready.delete(p.src); URL.revokeObjectURL(p.src); });
+          const next: Pic[] = [];
+          // A few at a time, so a big selection doesn't fill up the phone's memory.
+          for (let k = 0; k < files.length; k += 4) next.push(...await Promise.all(files.slice(k, k + 4).map(shrink)));
+          setMine(next); setSet(-1); setBusy(false);
+        }} /><strong>{busy ? "One moment…" : mine.length ? `My ${mine.length} photos` : "+ My photos"}</strong><small>They stay on this phone</small></label>
       </div>
       <div className="a-games">
         {GAMES.map((g, k) => { const short = pics.length < g.min; return <button key={g.id} disabled={short} onClick={() => start(g)}>{pics.length > 0 && <Photo pic={{ ...pics[(k * 2 + 1) % pics.length], name: "" }} />}<span><b>{g.name}</b><small>{short ? `Needs ${g.min} photos` : g.line}</small></span></button>; })}

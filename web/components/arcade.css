@@ -7,39 +7,61 @@ body:has(.arc, .arc-menu) { background: #0c0c10; } body:has(.arc, .arc-menu) :is
 .arc h2 { margin: 0; font: 800 20px/1.2 "Nunito Variable"; text-align: center; min-height: 24px; } .arc h2 small { display: block; opacity: .65; font-size: 14px; }
 .a-btn { min-height: 54px; padding: 0 20px; border-radius: 14px; background: var(--p); font-weight: 800; font-size: 18px; color: #fff; } .a-btn.quiet, .a-btn:disabled { background: #ffffff1c; color: #fff; } .a-btn:disabled { opacity: .75; } .a-btn:active:not(:disabled) { transform: scale(.98); }
 
-.ph { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: #22222b; }
+.ph { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: #22222b center / cover; }
 .ph img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
 .ph > b { position: absolute; inset: auto 0 0; padding: 28px 8px 7px; text-align: center; font-weight: 800; font-size: 13px; line-height: 1.15; background: linear-gradient(transparent, #000b); }
 
-.a-vs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; position: relative; } @media (orientation: landscape) { .a-vs { flex-direction: row; } }
-.a-vs > button { flex: 1 1 0; min-height: 0; min-width: 0; transition: flex-grow .38s cubic-bezier(.3, 1, .4, 1), opacity .3s; animation: a-in .28s both; } .a-vs .won { flex-grow: 6; } .a-vs .lost { flex-grow: .001; opacity: .3; }
-.a-vs .ph > b { font-size: 27px; padding: 60px 12px 16px; } .a-vs > button:first-child .ph > b { padding-bottom: 26px; }
-.a-vs > em { position: absolute; top: 50%; left: 50%; translate: -50% -50%; background: #0c0c10; padding: 7px 16px; border-radius: 99px; font-style: normal; font-weight: 800; font-size: 14px; white-space: nowrap; transition: opacity .15s; } .a-vs > em.gone { opacity: 0; }
+.a-vs { --half: 50dvh; --out: cubic-bezier(.22, 1, .36, 1); flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.a-vs > button { flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; position: relative; z-index: 1; transition: flex-grow .5s var(--out); } .a-vs > button:last-of-type { box-shadow: 0 -3px #0c0c10; }
+.a-vs .ph > b { font-size: 27px; padding: 60px 12px 26px; } .a-vs > button img { transition: transform .5s var(--out); } .a-vs > button:active img { transform: scale(1.03); }
+/* The loser keeps its size and slides out, instead of being squashed. */
+.a-vs > .a-won { flex-grow: 1; } .a-vs > .a-lost { flex-grow: 0; } .a-vs > .a-lost .ph { position: absolute; height: var(--half); } .a-vs > .a-lost:first-of-type .ph { bottom: 0; } .a-vs > .a-lost:last-of-type .ph { top: 0; }
+.a-vs .a-won .ph > b { animation: a-cheer .5s var(--out) both; }
+.under { position: absolute; inset: 0; } .under .ph > b { display: none; }
+.closes > button { animation: a-from-top .55s var(--out) both; } .closes > button:last-of-type { animation-name: a-from-bottom; } .closes.wait:not(:has(.a-won)) > button { animation-delay: .85s; }
+.stays:not(.first) > button:not(.a-won, .a-lost):not(:has(.a-crown)) { animation: a-open .5s var(--out) both; }
+.a-vs > h2 { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; font-size: 46px; font-weight: 900; background: #0008; animation: a-round 1s both; }
+.a-vs > em { position: absolute; z-index: 2; top: 50%; left: 50%; translate: -50% -50%; background: #0c0c10; padding: 7px 16px; border-radius: 99px; font-style: normal; font-weight: 800; font-size: 14px; white-space: nowrap; animation: a-pop .35s .3s var(--out) both; } .wait > em { animation-delay: 1.15s; } .a-vs > em.gone { animation: a-pop .15s reverse both; }
+@keyframes a-from-top { from { transform: translateY(-100%); } } @keyframes a-from-bottom { from { transform: translateY(100%); } }
+@keyframes a-open { from { flex-grow: 0; } } @keyframes a-pop { from { opacity: 0; scale: .5; } } @keyframes a-cheer { 40% { transform: scale(1.18); } }
+@keyframes a-round { from { opacity: 0; } 25%, 80% { opacity: 1; } } @keyframes a-rise { from { opacity: 0; transform: translateY(40px); } }
+@media (orientation: landscape) { .a-vs { flex-direction: row; } .a-vs > button:last-of-type { box-shadow: -3px 0 #0c0c10; } .a-vs > .a-lost .ph { height: 100%; width: 50vw; } .a-vs > .a-lost:first-of-type .ph { right: 0; } .a-vs > .a-lost:last-of-type .ph { left: 0; } @keyframes a-from-top { from { transform: translateX(-100%); } } @keyframes a-from-bottom { from { transform: translateX(100%); } } }
 .a-crown { position: absolute; top: 58px; left: 50%; translate: -50%; font-style: normal; font-weight: 800; background: #ffc53d; color: #20253a; padding: 6px 14px; border-radius: 99px; } .a-vs > button + button .a-crown { top: 34px; }
 @keyframes a-in { from { opacity: 0; transform: scale(1.05); } }
 
-.a-win { flex: 1; min-height: 0; position: relative; animation: a-in .5s both; } .a-win > .ph { position: absolute; inset: 0; }
-.a-win > div { position: absolute; inset: auto 0 0; padding: 120px 16px 14px; background: linear-gradient(transparent, #000d 55%); text-align: center; } .a-win h1 { font: 900 clamp(38px, 12vw, 64px)/1 "Nunito Variable"; margin: 4px 0 14px; } .a-win > div > small { font-size: 17px; font-weight: 800; color: #ffc53d; }
+.a-win { flex: 1; min-height: 0; position: relative; } .a-win > .ph { position: absolute; inset: 0; }
+.a-win > div { position: absolute; inset: auto 0 0; padding: 120px 16px calc(94px + env(safe-area-inset-bottom)); animation: a-rise .6s cubic-bezier(.22, 1, .36, 1) both; background: linear-gradient(transparent, #000d 45%); text-align: center; } .a-win h1 { font: 900 clamp(38px, 12vw, 64px)/1 "Nunito Variable"; margin: 4px 0 14px; } .a-win > div > small { font-size: 17px; font-weight: 800; color: #ffc53d; }
 .a-strip { display: flex; gap: 6px; justify-content: safe center; overflow-x: auto; } .a-strip li { flex: 1 0 74px; max-width: 150px; height: 118px; position: relative; border-radius: 12px; overflow: hidden; }
 .a-strip i { position: absolute; top: 6px; left: 6px; font-style: normal; font-weight: 800; font-size: 13px; padding: 2px 9px; border-radius: 99px; background: #000a; }
-.a-sum { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; gap: 10px; padding: calc(60px + env(safe-area-inset-top)) 12px 10px; text-align: center; width: 100%; max-width: 720px; margin: 0 auto; } .a-sum h1 { font: 900 38px/1.1 "Nunito Variable"; margin-bottom: 6px; }
+.a-sum { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; gap: 10px; padding: calc(60px + env(safe-area-inset-top)) 12px 10px; animation: a-rise .5s cubic-bezier(.22, 1, .36, 1) both; text-align: center; width: 100%; max-width: 720px; margin: 0 auto; } .a-sum h1 { font: 900 38px/1.1 "Nunito Variable"; margin-bottom: 6px; }
 .a-sum .a-strip:only-of-type { flex-wrap: wrap; } .a-sum .a-strip:only-of-type li { flex: 1 0 30%; max-width: 48%; height: 25dvh; } .a-sum .a-strip:only-of-type i { font-size: 18px; }
 
 .a-board, .a-team, .a-last, .a-fmk { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: calc(56px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)); width: 100%; max-width: 760px; margin: 0 auto; }
 .a-board { touch-action: none; } .a-hero { flex: 1; min-height: 0; position: relative; border-radius: 18px; overflow: hidden; } .a-hero .ph { animation: a-in .3s both; } .a-hero .ph > b { font-size: 26px; padding: 50px 10px 14px; } .a-hero em { position: absolute; top: 10px; right: 10px; font-style: normal; font-weight: 800; font-size: 13px; background: #000a; padding: 4px 11px; border-radius: 99px; }
 .a-one .a-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .a-one .a-slots button { height: 15dvh; }
-.a-slots button { position: relative; border-radius: 12px; overflow: hidden; background: #ffffff14; outline: 2px dashed #ffffff30; outline-offset: -2px; } .a-slots button[data-pic] { outline: none; } .held { outline: 4px solid #ffc53d !important; outline-offset: -4px; }
+.a-slots button { position: relative; border-radius: 12px; overflow: hidden; background: #ffffff14; outline: 2px dashed #ffffff30; outline-offset: -2px; } .a-slots button[data-pic] { outline: none; } /* Drawn on top, because a photo would cover an outline. */
+.held::after, .a-shop .in::after { content: ""; position: absolute; inset: 0; z-index: 2; border: 5px solid #ffc53d; border-radius: inherit; pointer-events: none; }
 .a-slots i { position: absolute; z-index: 1; top: 5px; left: 5px; min-width: 26px; padding: 1px 7px; border-radius: 99px; font-style: normal; font-weight: 800; font-size: 15px; } .a-one .a-slots .ph > b { font-size: 11px; padding: 20px 3px 4px; }
 .a-rows .a-slots { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; } .a-rows .a-slots button { flex: 1; min-height: 0; } .a-rows .a-slots i { inset: 0 auto 0 0; width: 58px; border-radius: 0; display: grid; place-items: center; font-size: 30px; color: #20253a; } .a-rows .a-slots .ph { width: auto; margin-left: 58px; } .a-rows .a-slots .ph > b { font-size: 18px; }
-.a-hand { display: flex; gap: 6px; height: 22dvh; } .a-hand button { flex: 1; min-width: 0; border-radius: 12px; overflow: hidden; }
+.a-hand { display: flex; gap: 6px; height: 22dvh; } .a-hand button { position: relative; flex: 1; min-width: 0; border-radius: 12px; overflow: hidden; }
 .a-ghost { position: fixed; z-index: 9; width: 120px; height: 150px; translate: -50% -60%; rotate: 4deg; border-radius: 14px; overflow: hidden; pointer-events: none; box-shadow: 0 14px 34px #000c; }
 
-.a-fmk { padding-left: 0; padding-right: 0; gap: 3px; } .a-fmk > div { flex: 1; min-height: 0; position: relative; animation: a-in .3s both; } .a-fmk img { transition: filter .3s; } .a-fmk .f2 img { filter: grayscale(1) brightness(.6); } .a-fmk > div > .ph { width: calc(100% - 104px); } .a-fmk .ph > b { font-size: 21px; padding: 50px 10px 10px; }
-.a-fmk > div > span:last-child { position: absolute; inset: 0 0 0 auto; width: 104px; display: flex; flex-direction: column; gap: 3px; padding-left: 3px; } .a-fmk span button { flex: 1; font-weight: 800; font-size: 18px; background: #ffffff14; } .a-fmk > .a-btn { margin: 9px 12px 0; flex: none; }
+.a-fmk { padding-left: 0; padding-right: 0; gap: 3px; } .a-fmk h2 { font-size: 24px; padding: 2px 0 10px; animation: a-pop .3s both; }
+.a-fmk > button:not(.a-btn) { flex: 1; min-height: 0; overflow: hidden; animation: a-slide .45s cubic-bezier(.22, 1, .36, 1) both; } .a-fmk img { transition: filter .3s, transform .4s cubic-bezier(.22, 1, .36, 1); } .a-fmk > button:active img { transform: scale(1.04); } .a-fmk .f2 img { filter: grayscale(1) brightness(.55); }
+.a-fmk .ph > b { font-size: 22px; text-align: left; padding: 60px 14px 12px; } .a-fmk i { position: absolute; right: 14px; bottom: 12px; padding: 5px 18px; border-radius: 12px; font: 900 26px/1.2 "Nunito Variable"; rotate: -5deg; animation: a-stamp .3s cubic-bezier(.3, 1.6, .5, 1) both; } .a-fmk .f1 i { color: #20253a; }
+.a-fmk > .a-btn { margin: 9px 12px 0; flex: none; }
+@keyframes a-stamp { from { opacity: 0; scale: 2.2; } } @keyframes a-slide { from { transform: translateX(100%); } }
 
-.a-team h2 b { font-size: 32px; font-weight: 900; color: #4be08a; } .a-shop { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 5px; align-items: stretch; } .a-shop strong { align-self: center; font-size: 22px; font-weight: 900; color: #4be08a; padding-right: 4px; } .a-shop button { min-height: 0; border-radius: 11px; overflow: hidden; transition: opacity .2s; } .a-shop .in { outline: 4px solid #4be08a; outline-offset: -4px; } .a-shop .dear { opacity: .32; } .a-shop .no { animation: a-no .35s; } .a-shop .ph > b { font-size: 12px; }
+.a-team h2 b { font-size: 32px; font-weight: 900; color: #4be08a; } .a-shop { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 5px; align-items: stretch; } .a-shop strong { align-self: center; font-size: 22px; font-weight: 900; color: #4be08a; padding-right: 4px; } .a-shop button { min-height: 0; border-radius: 11px; overflow: hidden; transition: opacity .2s; } .a-shop button { position: relative; } .a-shop .in::after { border-color: #4be08a; } .a-shop .in i { position: absolute; z-index: 3; top: 0; right: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 0 11px 0 12px; background: #4be08a; color: #0c0c10; font: 900 19px/1 "Nunito Variable"; animation: a-pop .2s both; } .a-shop .dear { opacity: .3; filter: grayscale(.8); } .a-shop .no { animation: a-no .35s; } .a-shop .ph > b { font-size: 12px; }
 @keyframes a-no { 25% { transform: translateX(-7px); } 50% { transform: translateX(7px); } 75% { transform: translateX(-4px); } }
-.a-last > div { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 5px; } .a-last > div button { min-height: 0; border-radius: 12px; overflow: hidden; animation: a-in .3s both; } .a-last .ph > b { font-size: 15px; }
+.a-last > div:first-of-type { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; }
+.a-last button { position: relative; min-height: 0; border-radius: 12px; background: #ffffff0d; } .a-last strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 900; color: #ffffff59; }
+.a-last button .ph { border-radius: inherit; z-index: 1; transition: transform .45s cubic-bezier(.22, 1.3, .4, 1); } .a-last button:active:not(.gone-home) .ph { transform: scale(.95); } .a-last .ph > b { font-size: 15px; }
+/* A little hop, then down past the bottom edge. The browser skips painting it once it's gone. */
+.a-last .gone-home { z-index: 3; } .a-last .gone-home .ph { pointer-events: none; animation: a-fall .6s cubic-bezier(.5, 0, .9, .6) forwards; --r: -28deg; } .a-last .gone-home .ph.right { --r: 24deg; }
+@keyframes a-fall { 18% { transform: translateY(-14px) rotate(calc(var(--r) * -.15)); } 99% { visibility: visible; } to { transform: translateY(105dvh) rotate(var(--r)); visibility: hidden; } }
+.a-last:has(.gone-home) { overflow: hidden; }
+.a-zoom { position: fixed; z-index: 4; inset: 0; overflow: hidden; animation: a-zoom .55s cubic-bezier(.22, 1, .36, 1) both; } @keyframes a-zoom { from { inset: var(--y) auto auto var(--x); width: var(--w); height: var(--h); border-radius: 12px; } to { inset: 0 auto auto 0; width: 100%; height: 100%; } }
 
 .a-tug { flex: 1; min-height: 0; display: grid; gap: 4px; touch-action: none; transition: grid-template-rows .12s; } .a-tug button { position: relative; min-height: 0; overflow: hidden; touch-action: none; } .a-tug .far { rotate: 180deg; } .a-tug .ph > b { display: none; }
 .a-tug em { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)); font-style: normal; font-weight: 900; font-size: 25px; padding: 0 16px; text-shadow: 0 2px 12px #000, 0 0 3px #000; }
@@ -52,4 +74,5 @@ body:has(.arc, .arc-menu) { background: #0c0c10; } body:has(.arc, .arc-menu) :is
 .arc-menu details { margin-top: 30px; opacity: .6; font-size: 13px; } .arc-menu a { color: inherit; } .arc-menu details li { padding: 2px 0; }
 @media (prefers-reduced-motion: reduce) { .arc *, .arc { animation: none !important; transition: none !important; } }
 .a-tug .far em { bottom: calc(56px + env(safe-area-inset-top)); }
-.a-rows .a-slots .ph > b { text-align: left; padding: 40px 12px 8px; } .a-fmk .f1 .on { color: #20253a; }
+.a-rows .a-slots .ph > b { text-align: left; padding: 40px 12px 8px; }
+.arc:has(.a-win) > footer { position: absolute; inset: auto 0 0; animation: a-rise .5s .25s both; }
