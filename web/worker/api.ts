@@ -2,9 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { suggest } from "../lib/suggest.ts";
-import { logosFor } from "./logos.ts";
-import * as party from "./room.ts";
+import { OURS, ourSet } from "../lib/types.ts";
+import { throttle } from "./limit.ts";
 import * as store from "./store.ts";
 import { Oops } from "./store.ts";
 
@@ -37,13 +36,12 @@ app.onError((e, c) => {
   return c.json({ error: "Something broke on our side. Try again." }, 500);
 });
 const tooBig = (c: any) => c.json({ error: "That's too big." }, 413);
-// A 480 by 480 sticker can't be bigger than this.
-app.use(bodyLimit({ maxSize: 1_000_000, onError: tooBig }));
+app.use(bodyLimit({ maxSize: 1_500_000, onError: tooBig }));
 
 app.post("/session", async (c) => {
   const known = await viewer(c);
   if (known) return c.json({ user: known });
-  await party.throttleSessions(c.env, ipOf(c.req.raw.headers));
+  await throttle(c.env, ipOf(c.req.raw.headers), "session", 60, 3_600_000);
   const made = await store.createUser();
   const secure = c.req.url.startsWith("https:");
   setCookie(c, COOKIE, made.token, { httpOnly: true, sameSite: "Lax", secure, path: "/", maxAge: 34_000_000 });
@@ -52,8 +50,8 @@ app.post("/session", async (c) => {
 });
 app.get("/me", async (c) => {
   const user = await need(c);
-  const [{ lists }, plays] = await Promise.all([store.listLists({ viewer: user, mine: true }), store.myPlays(user)]);
-  return c.json({ user, lists, plays });
+  const [sets, results] = await Promise.all([store.listSets(user, true), store.myResults(user)]);
+  return c.json({ user, sets, results });
 });
 app.patch("/me", async (c) => c.json({ user: await store.renameUser(await need(c), (await json(c)).name) }));
 app.delete("/me", async (c) => {
@@ -62,54 +60,30 @@ app.delete("/me", async (c) => {
   return c.json({ ok: true });
 });
 
-app.get("/lists", async (c) =>
-  c.json(await store.listLists({ sort: c.req.query("sort"), search: c.req.query("q"), page: Number(c.req.query("page")), viewer: await viewer(c) })),
-);
-app.post("/lists", async (c) => c.json({ id: await store.createList(await need(c), await json(c)) }, 201));
-app.get("/lists/:id", async (c) => {
-  const list = await store.getList(c.req.param("id"), await viewer(c));
-  if (!list) throw new Oops(404, "This list is gone.");
-  return c.json(list);
+/** Our own sets come complete, so the app can show them right away. Of everyone else's there's only a cover. */
+app.get("/sets", async (c) => c.json({ ours: OURS.map((s) => ourSet(s.id)), sets: await store.listSets(await viewer(c)) }));
+app.post("/sets", async (c) => c.json({ id: await store.createSet(await need(c), await json(c)) }, 201));
+app.get("/sets/:id", async (c) => {
+  const set = await store.getSet(c.req.param("id"), await viewer(c));
+  if (!set) throw new Oops(404, "This set is gone.");
+  return c.json(set);
 });
-app.delete("/lists/:id", async (c) => {
-  await store.deleteList(await need(c), c.req.param("id"));
+app.delete("/sets/:id", async (c) => {
+  await store.deleteSet(await need(c), c.req.param("id"));
   return c.json({ ok: true });
-});
-
-app.get("/daily", async (c) => c.json({ daily: await store.getDaily(await viewer(c)) }));
-app.post("/emoji", async (c) => {
-  const { names, used: taken, all } = await json(c);
-  if (!Array.isArray(names) || names.length > 100) throw new Oops(400, "Send up to 100 names.");
-  // The same picture twice would make two items look alike, so each is given out once. `used` holds the ones already on the list.
-  const used = new Set<unknown>(Array.isArray(taken) ? taken.slice(0, 100) : []);
-  return c.json({ emoji: names.map((x) => {
-    const e = typeof x === "string" ? suggest(x.slice(0, 60)) : null;
-    if (!e || used.has(e)) return null;
-    used.add(e);
-    return e;
-  }), logos: logosFor([...new Set((Array.isArray(all) ? all.slice(0, 100) : names).filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 60)))]) });
 });
 
 app.post("/images", async (c) => {
-  if (!c.req.header("content-type")?.startsWith("image/")) throw new Oops(400, "Send a picture.");
+  if (!c.req.header("content-type")?.startsWith("image/")) throw new Oops(400, "Send a photo.");
   return c.json({ id: await store.addImage(await need(c), new Uint8Array(await c.req.arrayBuffer())) }, 201);
 });
 
-app.post("/plays", async (c) => c.json({ id: await store.addPlay(await need(c), await json(c)) }, 201));
-app.get("/plays/:id", async (c) => {
+/** Answers with the result as others will see it, crowd included. */
+app.post("/results", async (c) => c.json(await store.getResult(await store.addResult(await need(c), await json(c))), 201));
+app.get("/results/:id", async (c) => {
   const result = await store.getResult(c.req.param("id"));
   if (!result) throw new Oops(404, "This result is gone.");
   return c.json(result);
-});
-
-const room = (c: Ctx) => [c.env, ipOf(c.req.raw.headers), c.req.param("code")!] as const;
-app.post("/parties", async (c) => c.json({ code: await party.createParty(c.env, await need(c), await json(c)) }, 201));
-app.get("/parties/:code", async (c) => c.json(await party.getParty(...room(c), await viewer(c))));
-for (const [path, act] of [["join", party.joinParty], ["answer", party.answerParty], ["host", party.hostParty]] as const)
-  app.post(`/parties/:code/${path}`, async (c) => c.json(await act(...room(c), await need(c), await json(c))));
-app.post("/parties/:code/leave", async (c) => {
-  await party.leaveParty(c.env, c.req.param("code"), await need(c));
-  return c.json({ ok: true });
 });
 
 app.post("/reports", async (c) => {

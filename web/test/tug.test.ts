@@ -1,9 +1,12 @@
 import { exports } from "cloudflare:workers";
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
+import { setUp } from "./call";
 import type { Rope } from "../worker/tug.ts";
 
+beforeAll(setUp);
+
 async function grab(code: string) {
-  const res = await exports.default.fetch(new Request(`https://x/tug/${code}?set=1`, { headers: { upgrade: "websocket" } }));
+  const res = await exports.default.fetch(new Request(`https://x/tug/${code}?set=men`, { headers: { upgrade: "websocket" } }));
   const ws = res.webSocket!;
   let now!: Rope;
   ws.accept();
@@ -15,9 +18,9 @@ async function grab(code: string) {
 test("two phones pull until one side wins twice", async () => {
   const a = await grab("BCDFG");
   a.say({ go: 1 });
-  expect(await a.until((r) => r.set === 1)).toMatchObject({ phase: "lobby", crowd: [1, 0], you: 0 });
+  expect(await a.until((r) => r.set === "men")).toMatchObject({ phase: "lobby", crowd: [1, 0], you: 0 });
   const b = await grab("BCDFG");
-  expect(await b.until(() => true)).toMatchObject({ crowd: [1, 1], you: 1, set: 1 });
+  expect(await b.until(() => true)).toMatchObject({ crowd: [1, 1], you: 1, set: "men" });
   a.say({ go: 1 });
   for (const n of [1, 2]) {
     await b.until((r) => r.phase === "pull");

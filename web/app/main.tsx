@@ -1,4 +1,3 @@
-import "@fontsource-variable/fredoka";
 import "@fontsource-variable/nunito";
 import "./globals.css";
 import { useEffect, useMemo, useRef, useState } from "react";

@@ -1,24 +1,28 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { GAMES, type Round, next, rng } from "../lib/engine";
-import { answer } from "../scripts/sim-player";
-import { q } from "../worker/db";
+import { alike, fits } from "../lib/games";
 import { call, person, setUp } from "./call";
 
-const DAY = 86_400_000;
-const today = Math.floor(Date.now() / DAY);
 const ADMIN = env.ADMIN_TOKEN;
 beforeAll(setUp);
 
-/** The start of a PNG of this size, which is all the server looks at. */
-const png = (w: number, h: number) => { const b = new Uint8Array(64); b.set([0x89, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]); new DataView(b.buffer).setUint32(16, w); new DataView(b.buffer).setUint32(20, h); return b; };
-const draft = (over = {}) => ({ title: "Test list", items: ["A", "B", "C", "D", "E", "F"].map((name) => ({ name })), games: GAMES, ...over });
-function play(n: number, seed: number, taste = Array.from({ length: n }, (_, k) => -k * 2)) {
-  const rand = rng(seed);
-  const rounds: Round[] = [];
-  for (let q; (q = next(n, GAMES, rounds, rand)); ) rounds.push(answer(q, taste, rand));
-  return rounds;
+/** The start of a WebP of this size, which is all the server looks at. */
+const webp = (w: number, h: number) => {
+  const b = new Uint8Array(64);
+  b.set([..."RIFF____WEBPVP8 "].map((c) => c.charCodeAt(0)));
+  const v = new DataView(b.buffer);
+  v.setUint16(26, w, true); v.setUint16(28, h, true);
+  return b;
+};
+/** A JPEG with something else before the part that has its size. */
+const jpeg = (w: number, h: number) => { const b = new Uint8Array(64); b.set([0xff, 0xd8, 0xff, 0xe0, 0, 6, 1, 2, 3, 4, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255]); return b; };
+const send = (token: string, b: Uint8Array) => call("POST", "/images", token, b, { "content-type": "image/jpeg" });
+async function draft(token: string, over = {}) {
+  const ids = await Promise.all([1, 2, 3, 4, 5].map(async () => (await send(token, jpeg(900, 1200))).body.id as string));
+  return { title: "Test set", public: true, items: ["A", "B", "C", ""].map((name, k) => ({ name, shots: k ? [{ id: ids[k] }] : [{ id: ids[0], wide: true }, { id: ids[4] }] })), ...over };
 }
+const make = async (token: string, over = {}) => (await call("POST", "/sets", token, await draft(token, over))).body.id as string;
+const DEAL = [2, 0, 1, 3];
 
 describe("api", () => {
   it("keeps the browser token out of the response body", async () => {
@@ -26,131 +30,123 @@ describe("api", () => {
     expect(res.body.token).toBeUndefined();
     expect(res.headers.get("set-cookie")).toMatch(/HttpOnly/i);
   });
-  it("validates lists", async () => {
+  it("takes photos that were made small first, and serves them back", async () => {
     const { token } = await person();
-    expect((await call("POST", "/lists", "", draft())).status).toBe(401);
-    for (const bad of [{ title: "" }, { items: [{ name: "A" }] }, { items: ["A", "a", "B", "C"].map((name) => ({ name })) }, { games: ["nope"] }, { items: [..."ABCD"].map((name) => ({ name, image: "stolen" })) }])
-      expect((await call("POST", "/lists", token, draft(bad))).status).toBe(400);
-    expect((await call("POST", "/lists", token, draft())).status).toBe(201);
-    expect((await call("POST", "/lists", token, draft(), { "content-type": "text/plain" })).status).toBe(400);
-  });
-  it("only takes finished stickers as uploads, and serves them back", async () => {
-    const { token } = await person();
-    const up = (b: Uint8Array) => call("POST", "/images", token, b, { "content-type": "image/png" });
-    for (const bad of [new Uint8Array([60, 115, 118, 103]), png(481, 480), new Uint8Array(500)]) expect((await up(bad)).status).toBe(400);
-    expect((await up(new Uint8Array(1_100_000))).status).toBe(413);
-    const ok = await up(png(480, 480));
-    expect(ok.status).toBe(201);
-    const back = await exports.default.fetch(`https://x/i/${ok.body.id}`);
-    expect([back.status, back.headers.get("content-type"), (await back.arrayBuffer()).byteLength]).toEqual([200, "image/png", 64]);
-    expect((await call("POST", "/lists", token, draft({ items: [{ name: "A", image: "logo-firefox" }, { name: "B" }, { name: "C" }, { name: "D" }] }))).status).toBe(201);
-    expect((await call("POST", "/lists", token, draft({ items: [{ name: "A", image: "logo-nope" }, { name: "B" }, { name: "C" }, { name: "D" }] }))).status).toBe(400);
-    const items = [{ name: "A", image: ok.body.id }, { name: "B" }, { name: "C" }, { name: "D" }];
-    expect((await call("POST", "/lists", token, draft({ items }))).status).toBe(201);
-    expect((await call("POST", "/lists", (await person()).token, draft({ items }))).status).toBe(400);
-  });
-  it("scores plays, builds the crowd from first runs only, and compares friends", async () => {
-    const maker = await person();
-    const { id } = (await call("POST", "/lists", maker.token, draft())).body;
-    let first = "";
-    for (let k = 0; k < 3; k++) {
-      const p = await person();
-      const res = await call("POST", "/plays", p.token, { listId: id, rounds: play(6, k + 1) });
-      expect(res.status).toBe(201);
-      first ||= res.body.id;
-      await call("POST", "/plays", p.token, { listId: id, rounds: play(6, k + 50) });
+    for (const bad of [new Uint8Array([60, 115, 118, 103]), jpeg(1401, 900), webp(900, 1500), new Uint8Array(500)]) expect((await send(token, bad)).status).toBe(400);
+    expect((await send(token, new Uint8Array(1_600_000))).status).toBe(413);
+    for (const [b, type] of [[jpeg(1200, 900), "image/jpeg"], [webp(900, 1200), "image/webp"]] as const) {
+      const ok = await send(token, b);
+      expect(ok.status).toBe(201);
+      const back = await exports.default.fetch(`https://x/i/${ok.body.id}`);
+      expect([back.status, back.headers.get("content-type"), (await back.arrayBuffer()).byteLength]).toEqual([200, type, 64]);
     }
-    const list = (await call("GET", `/lists/${id}`)).body;
-    expect(list.players).toBe(3);
-    expect(list.crowd[0]).toBe(0);
-    expect(list.votes.every(([a, b, w, n]: number[]) => a < b && w <= n && n <= 3)).toBe(true);
-    const mine = (await call("POST", "/plays", maker.token, { listId: id, vs: first, rounds: play(6, 9, [0, 2, 4, 6, 8, 10]) })).body.id;
-    const r = (await call("GET", `/plays/${mine}`)).body;
-    expect(r.order[0]).toBe(5);
-    expect(r.vs.match).toBeLessThan(40);
-    expect(r.hotTake).not.toBeNull();
-    expect(r.vs.clash).not.toBeNull();
-    expect(r.grid).toMatch(/^Test list\n👑 F\n🟥 /);
-    const rounds = play(6, 1);
-    expect((await call("POST", "/plays", maker.token, { listId: id, rounds: rounds.slice(0, -1) })).status).toBe(400);
-    expect((await call("POST", "/plays", maker.token, { listId: id, rounds: [{ g: "duel", i: [0, 99], a: [0] }, ...rounds] })).status).toBe(400);
   });
-  it("hides a list after three different reporters, and an admin can restore it", async () => {
+  it("makes sets out of someone's own photos only", async () => {
+    const [{ token, user }, other] = [await person(), await person()];
+    const good = await draft(token);
+    expect((await call("POST", "/sets", "", good)).status).toBe(401);
+    for (const bad of [{ title: " " }, { items: good.items.slice(0, 3) }, { items: good.items.map((x) => ({ ...x, shots: [] })) }, { items: good.items.map((x) => ({ ...x, shots: [{ id: "stolen" }] })) }])
+      expect((await call("POST", "/sets", token, { ...good, ...bad })).status).toBe(400);
+    expect((await call("POST", "/sets", other.token, good)).status).toBe(400);
+    const { id } = (await call("POST", "/sets", token, good)).body;
+    const set = (await call("GET", `/sets/${id}`)).body;
+    expect(set).toMatchObject({ title: "Test set", authorId: user.id, plays: 0 });
+    expect(set.pics.map((p: any) => [p.name, !!p.wide, p.more?.length ?? 0])).toEqual([["A", true, 1], ["B", false, 0], ["C", false, 0], ["", false, 0]]);
+  });
+  it("lists public sets, and opens the others for whoever has the link", async () => {
+    const { token } = await person();
+    const [open, closed] = [await make(token), await make(token, { public: false })];
+    const ids = (await call("GET", "/sets")).body.sets.map((s: any) => s.id);
+    expect([ids.includes(open), ids.includes(closed)]).toEqual([true, false]);
+    expect((await call("GET", `/sets/${closed}`)).status).toBe(200);
+    expect((await call("GET", "/me", token)).body.sets.map((s: any) => s.id).sort()).toEqual([open, closed].sort());
+    expect((await call("GET", "/sets")).body.ours.map((s: any) => s.id)).toEqual(["women", "men", "dogs", "cars"]);
+  });
+  it("counts everyone's first go, and says how many agree", async () => {
+    const id = await make((await person()).token);
+    const go = async (token: string, first: number) => (await call("POST", "/results", token, { set: id, game: "knockout", deal: DEAL, outcome: [[first, 1], [(first + 1) % 4, 2]] })).body;
+    const [a, b, c] = [await person(), await person(), await person()];
+    expect((await go(a.token, 0)).crowd).toEqual([null, null]);
+    // Trying again doesn't count.
+    for (let k = 0; k < 4; k++) expect((await go(a.token, 1)).crowd[0]).toBeNull();
+    await go(b.token, 0);
+    expect((await go(c.token, 1)).crowd).toEqual([33, null]);
+    expect((await go(a.token, 0)).crowd).toEqual([67, null]);
+    expect((await call("GET", `/sets/${id}`)).body.plays).toBe(3);
+    for (const outcome of [[], [[9, 1]], [[0, 0]], [[0, 1], [0, 2]]]) expect((await call("POST", "/results", a.token, { set: id, game: "knockout", deal: DEAL, outcome })).status).toBe(400);
+    expect((await call("POST", "/results", a.token, { set: "nope", game: "knockout", deal: DEAL, outcome: [[0, 1]] })).status).toBe(404);
+    // Ours count too. What everyone did with whoever they got.
+    let last: any;
+    for (const [p, order] of [[a, [0, 1, 2]], [b, [0, 1, 2]], [c, [1, 0, 2]]] as const) last = await call("POST", "/results", p.token, { set: "women", game: "fmk", deal: [0, 1, 2], outcome: order.map((k, f) => [k, f]) });
+    expect(last.body.crowd).toEqual([33, 33, 100]);
+    expect((await call("GET", `/results/${last.body.id}`)).body).toMatchObject({ game: "fmk", deal: [0, 1, 2], set: { id: "women" } });
+  });
+  it("hides a set after three different reporters, and an admin can restore it", async () => {
     const maker = await person();
-    const { id } = (await call("POST", "/lists", maker.token, draft({ title: "Reported" }))).body;
-    const nag = await person();
-    for (let k = 0; k < 4; k++) await call("POST", "/reports", nag.token, { kind: "list", id, reason: "x" });
-    expect((await call("GET", `/lists/${id}`)).status).toBe(200);
-    for (let k = 0; k < 2; k++) await call("POST", "/reports", (await person()).token, { kind: "list", id, reason: "x" });
-    expect((await call("GET", `/lists/${id}`)).status).toBe(404);
+    const id = await make(maker.token);
+    const one = await person();
+    for (let k = 0; k < 4; k++) await call("POST", "/reports", one.token, { kind: "set", id, reason: "spam" });
+    expect((await call("GET", `/sets/${id}`)).status).toBe(200);
+    for (let k = 0; k < 2; k++) await call("POST", "/reports", (await person()).token, { kind: "set", id, reason: "spam" });
+    expect((await call("GET", `/sets/${id}`)).status).toBe(404);
     expect((await call("GET", "/admin/reports", maker.token)).status).toBe(403);
     expect((await call("GET", "/admin/reports", ADMIN)).body[0].reports).toBe(3);
     await call("POST", "/admin/moderate", ADMIN, { action: "restore", id });
-    expect((await call("GET", `/lists/${id}`)).status).toBe(200);
+    expect((await call("GET", `/sets/${id}`)).status).toBe(200);
   });
-  it("serves one featured list a day and counts streaks", async () => {
-    const maker = await person();
-    expect((await call("GET", "/daily")).body.daily).toBeNull();
-    const { id } = (await call("POST", "/lists", maker.token, draft({ title: "Daily one" }))).body;
-    expect((await call("GET", "/daily")).body.daily).toBeNull();
-    await call("POST", "/admin/moderate", ADMIN, { action: "feature", id });
-    const p = await person();
-    expect((await call("GET", "/daily", p.token)).body.daily).toMatchObject({ list: { id }, streak: 0, played: null, playersToday: 0 });
-    const played = (await call("POST", "/plays", p.token, { listId: id, rounds: play(6, 3) })).body.id;
-    expect((await call("GET", "/daily", p.token)).body.daily).toMatchObject({ streak: 1, played, playersToday: 1 });
-    const older = (await call("POST", "/lists", maker.token, draft({ title: "Daily two" }))).body.id;
-    await q("insert into dailies values (?, ?)", today - 1, older);
-    const y = (await call("POST", "/plays", p.token, { listId: older, rounds: play(6, 4) })).body.id;
-    await q("update plays set created_at = created_at - ? where id = ?", DAY, y);
-    expect((await call("GET", "/daily", p.token)).body.daily.streak).toBe(2);
-    expect((await call("GET", "/daily", maker.token)).body.daily.streak).toBe(0);
-    // Finished just after midnight: still yesterday's.
-    await q("update plays set created_at = ? where id = ?", today * DAY + 600_000, y);
-    expect((await call("GET", "/daily", p.token)).body.daily.streak).toBe(2);
-    // Three accounts can't take it down, an admin can, and another list steps in.
-    for (let k = 0; k < 3; k++) await call("POST", "/reports", (await person()).token, { kind: "list", id, reason: "spam" });
-    expect((await call("GET", "/daily")).body.daily.list.id).toBe(id);
-    await call("POST", "/admin/moderate", ADMIN, { action: "feature", id: older });
-    await call("POST", "/admin/moderate", ADMIN, { action: "hide", id });
-    expect((await call("GET", "/daily")).body.daily.list.id).toBe(older);
-  });
-  it("suggests fitting emoji", async () => {
-    const names = ["Pizza", "Tacos", "Cherries", "Dark chocolate", "Sushi", "Paddington 2", "Zxqv"];
-    const { emoji } = (await call("POST", "/emoji", "", { names })).body;
-    expect(emoji.slice(0, 5)).toEqual(["🍕", "🌮", "🍒", "🍫", "🍣"]);
-    expect(emoji[6]).toBeNull();
-    expect((await call("POST", "/emoji", "", { names: ["Milk chocolate"], used: ["🍫"] })).body.emoji).toEqual([null]);
-  });
-  it("blocks people, stops strangers deleting lists, and erases everything on request", async () => {
-    const maker = await person();
-    const other = await person();
-    const { id } = (await call("POST", "/lists", maker.token, draft({ title: "Unique zebra" }))).body;
-    const find = async (t: string) => (await call("GET", "/lists?q=zebra", t)).body.lists.length;
-    expect(await find(other.token)).toBe(1);
+  it("blocks people, stops strangers deleting sets, and erases everything on request", async () => {
+    const [maker, other] = [await person(), await person()];
+    const [id, second] = [await make(maker.token), await make(maker.token)];
+    const sees = async () => (await call("GET", "/sets", other.token)).body.sets.some((s: any) => s.id === id);
+    expect(await sees()).toBe(true);
     await call("POST", "/blocks", other.token, { id: maker.user.id });
-    expect(await find(other.token)).toBe(0);
-    expect((await call("DELETE", `/lists/${id}`, other.token)).status).toBe(404);
+    expect(await sees()).toBe(false);
+    expect((await call("DELETE", `/sets/${id}`, other.token)).status).toBe(404);
+    const photo = async (s: string) => (await call("GET", `/sets/${s}`)).body.pics[0].src as string;
+    const [gone, kept] = [await photo(id), await photo(second)];
+    const seen = async (src: string) => (await env.PICTURES.get(src.slice(3))) !== null;
+    const played = (await call("POST", "/results", other.token, { set: id, game: "knockout", deal: DEAL, outcome: [[0, 1]] })).body.id;
+    expect((await call("DELETE", `/sets/${id}`, maker.token)).status).toBe(200);
+    expect([await seen(gone), await seen(kept)]).toEqual([false, true]);
+    expect((await call("GET", `/results/${played}`)).status).toBe(404);
     expect((await call("DELETE", "/me", maker.token)).status).toBe(200);
-    expect((await call("GET", `/lists/${id}`)).status).toBe(404);
+    expect(await seen(kept)).toBe(false);
+    expect((await call("GET", `/sets/${second}`)).status).toBe(404);
     expect((await call("GET", "/me", maker.token)).status).toBe(401);
   });
   it("renders pages for people, link previews and the app's own navigation", async () => {
     const { token, user } = await person();
-    const { id } = (await call("POST", "/lists", token, draft({ title: "</script><b>$& & co" }))).body;
+    const id = await make(token, { title: "</script><b>$& & co" });
     const get = (path: string) => exports.default.fetch(`https://x${path}`, { redirect: "manual", headers: { authorization: `Bearer ${token}` } });
-    const html = await (await get(`/l/${id}`)).text();
+    const html = await (await get(`/set/${id}`)).text();
     expect(html).toContain("<title>&#60;/script&#62;&#60;b&#62;$&#38; &#38; co | Tierdrop</title>");
     expect(html).not.toContain("</script><b>");
-    expect(html).toContain('<nav class="top">');
-    const page = (await (await get(`/_page/l/${id}?new`)).json()) as any;
-    expect(page).toMatchObject({ path: `/l/${id}?new`, view: { kind: "list", isNew: true, list: { authorId: user.id } } });
-    for (const path of ["/", "/create", "/me", "/privacy", "/terms"]) expect((await get(path)).status, path).toBe(200);
-    for (const path of ["/nope", "/l/nope", "/r/nope", "/g/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
-    const { code } = (await call("POST", "/parties", token, { listId: id, name: "Ana" })).body;
-    expect((await get(`/p/${code.toLowerCase()}`)).headers.get("location")).toBe(`/p/${code}`);
+    const r = (await call("POST", "/results", token, { set: "cars", game: "last", deal: [0, 1, 2, 3, 4, 5, 6, 7, 8], outcome: [[3, 1]] })).body;
+    const page = (await (await get(`/_page/set/cars/last?vs=${r.id}`)).json()) as any;
+    expect(page).toMatchObject({ path: `/set/cars/last?vs=${r.id}`, view: { kind: "home", game: "last", vs: { id: r.id, userId: user.id } } });
+    for (const path of ["/", "/create", "/me", "/privacy", "/terms", "/set/women", "/set/dogs/mini", `/r/${r.id}`, "/t/BCDFG"]) expect((await get(path)).status, path).toBe(200);
+    for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
+    expect((await get("/l/old")).headers.get("location")).toBe("/");
     const plain = (host: string) => exports.default.fetch(`http://${host}/create?a=1`, { redirect: "manual" });
     expect((await plain("tierdrop.test")).headers.get("location")).toBe("https://tierdrop.test/create?a=1");
     expect((await plain("10.0.2.2:3000")).status).toBe(200);
-    expect((await get(`/p/${code}/qr`)).headers.get("content-type")).toBe("image/png");
+    expect((await get("/tug/BCDFG/qr")).headers.get("content-type")).toBe("image/png");
+  });
+});
+
+describe("games", () => {
+  it("knows how each one can end", () => {
+    expect(fits("team", 20, [...Array(15).keys()], [[0, 5], [1, 5], [2, 5]])).toBe(true);
+    expect(fits("team", 20, [...Array(15).keys()], [[0, 5], [1, 5], [2, 5], [3, 1]])).toBe(false);
+    expect(fits("king", 4, DEAL, [[0, 2], [1, 1], [0, 1]])).toBe(true);
+    expect(fits("fmk", 6, [0, 1, 2], [[0, 0], [1, 2], [2, 1]])).toBe(false);
+    expect(fits("mini", 6, [0, 1, 2], [[0, 0], [1, 0], [2, 4]])).toBe(true);
+    expect(fits("rank", 6, [0, 1], [[5, 1]])).toBe(false);
+  });
+  it("compares two people", () => {
+    expect(alike("rank", [[0, 1], [1, 2], [2, 3]], [[2, 1], [1, 2], [0, 3]])).toBe(0);
+    expect(alike("rank", [[0, 1], [1, 2], [2, 3]], [[0, 1], [1, 2], [2, 3]])).toBe(100);
+    expect(alike("fmk", [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 1], [1, 2]])).toBe(33);
+    expect(alike("team", [[0, 5], [1, 5]], [[0, 5], [3, 1]])).toBe(50);
   });
 });

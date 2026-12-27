@@ -1,4 +1,4 @@
-import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
+import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
 declare global { namespace Cloudflare { interface Env { MIGRATIONS: Parameters<typeof applyD1Migrations>[1] } } }
@@ -17,6 +17,3 @@ export async function call(method: "GET" | "POST" | "PATCH" | "DELETE", path: st
 let people = 0;
 /** Everyone gets a network of their own, because one network may only make so many players. */
 export const person = async () => (await call("POST", "/session", "", {}, { "cf-connecting-ip": `10.0.0.${people++}` })).body as { token: string; user: { id: string } };
-
-/** Reaches into a live party, to move its clock. */
-export const tamper = (code: string, change: (live: any) => void) => (runInDurableObject as any)(env.ROOMS.getByName(code), (room: any) => change(room.live));

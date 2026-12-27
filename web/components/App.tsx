@@ -1,30 +1,33 @@
 import { useEffect } from "react";
 import type { Page, View } from "@/lib/page";
-import { Link, type Router, SiteContext } from "@/lib/router";
-import { Arcade } from "./Arcade";
-import { Creator } from "./Creator";
+import { Link, type Router, SiteContext, useRouter } from "@/lib/router";
+import { Create } from "./Create";
+import { Home, ResultPage } from "./Home";
 import { Privacy, Terms } from "./legal";
 import { Me } from "./Me";
-import { Group, Home, ListPage, NoParty, NotFound } from "./pages";
-import { Party } from "./Party";
-import { Player } from "./Player";
-import { ResultView } from "./ResultView";
+import { Tug } from "./Tug";
+
+function Rope({ code }: { code: string }) {
+  const router = useRouter();
+  const set = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("set");
+  return (
+    <main className="arc">
+      <header><button aria-label="Leave" onClick={() => router.push(set ? `/set/${set}` : "/")}>✕</button><b>Tug of war</b></header>
+      <Tug code={code} set={set} leave={() => router.push(set ? `/set/${set}` : "/")} />
+    </main>
+  );
+}
 
 function Show({ view: v }: { view: View }) {
   switch (v.kind) {
     case "home": return <Home {...v} />;
-    case "list": return <ListPage {...v} />;
-    case "play": return <Player list={v.list} vs={v.vs} />;
-    case "result": return <ResultView result={v.result} mine={v.mine} fresh={v.fresh} />;
-    case "group": return <Group {...v} />;
-    case "party": return <Party initial={v.party} name={v.name} />;
-    case "create": return <Creator />;
-    case "games": return <Arcade />;
+    case "result": return <ResultPage result={v.result} />;
+    case "tug": return <Rope code={v.code} />;
+    case "create": return <Create />;
     case "me": return <Me />;
     case "privacy": return <Privacy />;
     case "terms": return <Terms />;
-    case "noparty": return <NoParty />;
-    case "gone": return <NotFound />;
+    case "gone": return <main className="page"><h1>This one's gone</h1><p>It may have been deleted, or the link is wrong.</p><Link className="a-btn" href="/">To the games</Link></main>;
   }
 }
 
@@ -38,10 +41,7 @@ export function App({ page, router, visit = 0 }: { page: Page; router: Router; v
   }, [ads]);
   return (
     <SiteContext value={{ router, site: page.site }}>
-      <nav className="top">
-        <Link href="/" className="logo"><img src="/icon.svg" alt="" width={30} height={35} />tierdrop</Link>
-        <span><Link href="/me">You</Link><Link href="/create" className="btn small">Make a list</Link></span>
-      </nav>
+      <nav className="top"><Link href="/"><img src="/icon.svg" alt="" width={24} height={28} />tierdrop</Link><Link href="/me">You</Link></nav>
       <Show key={visit} view={page.view} />
       <footer className="foot"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></footer>
     </SiteContext>

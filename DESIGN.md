@@ -1,33 +1,19 @@
 # Tierdrop design
 
-**Items are stickers.** Every item is a die-cut sticker with a white border and a hard drop shadow, never a small icon in a grey box. Emoji art comes from `/e/`, logos from `/logo/` and uploads from `/i/`. All of them are finished stickers, so clients just show the picture and never frame or crop it. Letter tiles are drawn to match. Names sit on white tags with ink text, so they read on any colour.
+**Photos first.** Full photos, edge to edge, on near-black `#0C0C10`. No cutouts, no frames, no cards around them. A photo is cropped only when nothing is lost. Wide ones, like cars, are shown whole with black around them.
 
-**Every game is a place.** The play screen is a full-bleed stage and content fills it. No white pages, no empty lower half. The next stage opens as a circle from where the player last touched.
+**One screen, no scrolling, no jumping.** A game fills the screen and its parts stay where they are. What leaves falls, slides or shrinks away. It never lingers half see-through.
 
-| Stage | Colours | Scene |
-| --- | --- | --- |
-| duel | coral `#F0474D` / blue `#2F7DF6` | Diagonal split. After a pick the split slides to the crowd's vote |
-| tug | sky `#A9DEFF`, grass `#4CBF6B` | Rope over a mud pit, Drip refereeing |
-| best | pink `#FF7FB0`, then slate `#4E5678` | The mood drops when it's time to lose one |
-| slot | teal `#0E9F93` | A ladder to climb |
-| tier | indigo `#4146D6` | Five shelves |
-| king | sunset `#FF9A3D`, hill `#3FA85C` | The champion stands on the hill |
-| blitz | yellow `#FFC820` / orange `#FF8A1F` | The VS badge is the countdown |
-| blind | violet `#7244DB` | A spotlight, one item at a time |
-| final, reveal | night `#15183A`, gold `#FFC53D` | Stars and light rays |
+**Everything moves.** Nothing just appears or vanishes. Things that change place slide there. Movement is quick, 0.3 to 0.6 seconds, and never makes a fast player wait.
 
-**Playing together** uses the same stages, with a clock and everyone's faces on top. Players are animal stickers, the host wears the crown. After each card the night stage shows who picked what, and the biggest camp turns gold. Drip teases the group, never one person's taste.
+**Choices pay off.** A pick gets sparks, a sound and a small buzz. A streak, a last dollar or a final gets more, and finishing gets confetti. The bigger the moment, the bigger the effect, so small ones stay small.
 
-**Colour elsewhere.** Lists get one of eight poster colours from their id. Tier boards are dark (`#1A1D35`) in light and dark mode, with S to D in coral, orange, yellow, green and blue.
+**Colour is for meaning.** Pink `#FF3D7F` is the main button. Tiers are coral, orange, yellow, green and blue. Gold `#FFC53D` is winning.
 
-**Drip** (the mascot) reacts and referees. Drip never blocks the answer.
+**You can change your mind.** Tap to place, tap or drag to move. Buttons sit on or under what they're about, never off to the side.
 
-**Sound and touch.** Every pick has a sound and a small vibration. Sound can be muted from the play bar and stays muted. Files are in `shared/sounds`, made by `shared/make-sounds.py`.
+**Several photos of one.** Dots under the name, swipe to see them. The one you left it on stays.
 
-**Dragging is optional.** Anything that can be dragged can also be tapped. On the web, number keys and arrows work too.
+**Words.** Short, spoken, a bit cheeky. Say what happened, never "Oops". Nunito, heavy.
 
-**Words.** Short, spoken, a bit cheeky. Say what happened, never "Oops". Fredoka for display, Nunito for text.
-
-**Uploads become stickers on the player's device** (`web/lib/picture.ts`, `StickerMaker.kt`). The picture decides the look:
-- *Transparent background*: cut out along its own shape. White logos go on a dark tile.
-- *Anything else*: a print with rounded corners that keeps its shape. Never remove a background.
+**Sound.** Files are in `shared/sounds`, made by `shared/make-sounds.py`.

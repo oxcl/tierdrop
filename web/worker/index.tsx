@@ -2,64 +2,48 @@ import { renderToString } from "react-dom/server";
 import { App } from "../components/App.tsx";
 import type { Page, View } from "../lib/page.ts";
 import { app as api, ipOf, viewer } from "./api.ts";
-import { picture } from "./card.tsx";
+import { resultCard, setCard } from "./card.tsx";
 import { cache } from "./db.ts";
-import { getGroup } from "./party.ts";
 import { qr } from "./qr.ts";
-import { getParty } from "./room.ts";
-import { Oops, getDaily, getList, getResult, listLists } from "./store.ts";
+import { gameOf } from "../lib/games.ts";
+import { throttle } from "./limit.ts";
+import { Oops, getResult, getSet, listSets } from "./store.ts";
 import { Hono, type Context } from "hono";
 
-export { Limiter, Room } from "./room.ts";
+export { Limiter } from "./limit.ts";
 export { Tug } from "./tug.ts";
 
 type Ctx = Context<{ Bindings: Env }>;
 /** A page plus what search engines and chat apps should know about it. */
 type Found = { view: View; title?: string; description?: string; image?: string; noindex?: boolean; status?: 404; path?: string };
 const GONE: Found = { view: { kind: "gone" }, title: "Not found", noindex: true, status: 404 };
-const DESCRIPTION = "Quick games in, your ranking out. Then find out who disagrees.";
+const DESCRIPTION = "Knockout, Fuck Marry Kill, $15 team and more. Pick your people, pick a game, then see who disagrees.";
 
-const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams) => Promise<Found>][] = [
-  [/^\/$/, async (c, _, query) => {
-    const [q, sort, page] = [query.get("q") ?? "", query.get("sort") ?? "hot", Math.max(0, Math.floor(Number(query.get("page"))) || 0)];
+/** What a finished game says about itself in a chat. */
+const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) => {
+  const [who, top] = [r.name === "Guest" ? "Someone" : r.name, r.set.pics[r.outcome[0][0]].name || "this one"];
+  return r.game === "fmk" ? `${who} played Fuck, Marry, Kill` : r.game === "team" ? `${who}'s $15 team` : r.game === "mini" ? `${who}'s tier list` : `${who} picked ${top}`;
+};
+
+const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
+  [/^\/$/, async (c) => ({ view: { kind: "home", sets: await listSets(await viewer(c)), set: null } })],
+  [/^\/set\/(\w+)(?:\/(\w+))?$/, async (c, id, query, game) => {
     const me = await viewer(c);
-    const [found, daily] = await Promise.all([listLists({ search: q, sort, page, viewer: me }), !q && !page ? getDaily(me) : null]);
-    return { view: { kind: "home", q, sort, page, ...found, daily, name: me?.name } };
+    const vs = query.get("vs");
+    const [set, sets, other] = await Promise.all([getSet(id, me), listSets(me), vs ? getResult(vs) : null]);
+    const g = gameOf(game);
+    if (!set || (game && !g)) return GONE;
+    return {
+      view: { kind: "home", sets, set, game: g?.id, vs: other && other.set.id === set.id && other.game === game ? other : undefined },
+      title: g ? `${g.name}: ${set.title}` : set.title, description: g?.line, image: `/set/${id}/card`, noindex: !!g || !!set.authorId,
+    };
   }],
-  [/^\/l\/(\w+)$/, async (c, id, query) => {
-    const me = await viewer(c);
-    const list = await getList(id, me);
-    if (!list) return GONE;
-    return { view: { kind: "list", list, isNew: query.has("new"), name: me?.name }, title: list.title, description: `Rank ${list.items.slice(0, 3).map((x) => x.name).join(", ")} and more. Takes about a minute.` };
+  [/^\/r\/(\w+)$/, async (_, id) => {
+    const r = await getResult(id);
+    return r ? { view: { kind: "result", result: r }, title: boast(r), description: `${gameOf(r.game)!.name}: ${r.set.title}. Play the same one and compare.`, image: `/r/${r.id}/card?c=og`, noindex: true } : GONE;
   }],
-  [/^\/l\/(\w+)\/play$/, async (c, id, query) => {
-    const list = await getList(id, await viewer(c));
-    return list ? { view: { kind: "play", list, vs: query.get("vs") ?? undefined }, title: "Playing", noindex: true } : GONE;
-  }],
-  [/^\/r\/(\w+)$/, async (c, id, query) => {
-    const [r, me] = await Promise.all([getResult(id), viewer(c)]);
-    if (!r) return GONE;
-    const mine = me?.id === r.userId;
-    return { view: { kind: "result", result: r, mine, fresh: mine && query.has("new") }, title: `${r.name} crowned ${r.list.items[r.order[0]].name}`, description: `See the full "${r.list.title}" tier list, then play it yourself and compare.`, image: `/r/${r.id}/card?c=og`, noindex: true };
-  }],
-  [/^\/g\/(\w+)$/, async (c, id) => {
-    const [r, me] = await Promise.all([getGroup(id), viewer(c)]);
-    if (!r) return GONE;
-    return { view: { kind: "group", result: r, name: me?.name }, title: `${r.name} crowned ${r.list.items[r.order[0]].name}`, description: `The tier list they made together for "${r.list.title}". Start a party and make yours.`, image: `/g/${r.id}/card?c=og`, noindex: true };
-  }],
-  [/^\/p\/([^/]+)$/, async (c, code) => {
-    const me = await viewer(c);
-    try {
-      const p = await getParty(c.env, ipOf(c.req.raw.headers), code, me);
-      const host = p.players.find((x) => x.id === p.hostId)?.name;
-      return { view: { kind: "party", party: p, name: me && me.name !== "Guest" ? me.name : "" }, path: `/p/${p.code}`, title: host ? `Join ${host}'s party` : "Join the party", description: `Rank "${p.list.title}" together, live. Code: ${p.code}`, noindex: true };
-    } catch (e) {
-      if (e instanceof Oops) return { view: { kind: "noparty" }, title: "Party", noindex: true, status: 404 };
-      throw e;
-    }
-  }],
-  [/^\/create$/, async () => ({ view: { kind: "create" }, title: "Make a list" })],
-  [/^\/games$/, async (_, __, query) => ({ view: { kind: "games" }, noindex: true, ...(query.has("tug") ? { title: "Tug of war", description: "Grab the rope. Whoever taps faster wins." } : { title: "Games on trial" }) })],
+  [/^\/t\/([A-Z]{5})$/, async (_, code) => ({ view: { kind: "tug", code }, title: "Tug of war", description: "Grab the rope. Whoever taps faster wins.", noindex: true })],
+  [/^\/create$/, async () => ({ view: { kind: "create" }, title: "Your own photos" })],
   [/^\/me$/, async () => ({ view: { kind: "me" }, title: "You", noindex: true })],
   [/^\/privacy$/, async () => ({ view: { kind: "privacy" }, title: "Privacy" })],
   [/^\/terms$/, async () => ({ view: { kind: "terms" }, title: "Terms" })],
@@ -70,10 +54,10 @@ async function find(c: Ctx, path: string, search: string): Promise<{ page: Page;
   let found = GONE;
   for (const [pattern, load] of PAGES) {
     const hit = path.match(pattern);
-    if (hit) { found = await load(c, decodeURIComponent(hit[1] ?? ""), new URLSearchParams(search)); break; }
+    if (hit) { found = await load(c, decodeURIComponent(hit[1] ?? ""), new URLSearchParams(search), hit[2] ?? ""); break; }
   }
   const ads = c.env.ADSENSE_CLIENT ? { client: c.env.ADSENSE_CLIENT, slot: c.env.ADSENSE_SLOT } : null;
-  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: tier lists you play", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
+  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: pick your people, pick a game", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
 }
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -108,21 +92,20 @@ site.get("/i/:id", async (c) => {
   c.executionCtx.waitUntil(cache().put(c.req.url, res.clone()));
   return res;
 });
-site.get("/r/:id/card", async (c) => picture(await getResult(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
-site.get("/g/:id/card", async (c) => picture(await getGroup(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
+site.get("/r/:id/card", async (c) => resultCard(await getResult(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
+site.get("/set/:id/card", async (c) => setCard(await getSet(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
 
-/** The invite as a QR code. Drawn without looking the party up, since the code is all it says. */
-site.get("/p/:code{[A-Z]{4}}/qr", (c) =>
-  new Response(qr(`${new URL(c.req.url).origin}/p/${c.req.param("code")}`), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } }));
+// Where the version before this one had its pages.
+for (const old of ["/l/*", "/p/*", "/g/*", "/games"]) site.get(old, (c) => c.redirect("/"));
 
 /** The live line of a tug of war, and the QR code that gets people onto it. */
 site.get("/tug/:code{[A-Z]{5}}", async (c) => {
   if (c.req.header("upgrade") !== "websocket") return c.text("This is for the game itself.", 426);
-  if ((await c.env.LIMITS.getByName(ipOf(c.req.raw.headers)).hits("tug", 600_000, true)) >= 150) return c.text("Too many tries. Give it ten minutes.", 429);
+  await throttle(c.env, ipOf(c.req.raw.headers), "tug", 150, 600_000);
   return c.env.TUGS.getByName(c.req.param("code")).fetch(c.req.raw);
 });
 site.get("/tug/:code{[A-Z]{5}}/qr", (c) =>
-  new Response(qr(`${new URL(c.req.url).origin}/games?tug=${c.req.param("code")}`), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } }));
+  new Response(qr(`${new URL(c.req.url).origin}/t/${c.req.param("code")}`), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } }));
 
 /** Lets Android verify that share links may open straight in the app. */
 site.get("/.well-known/assetlinks.json", (c) => {
@@ -150,6 +133,7 @@ site.get("*", async (c) => {
   return c.html(html, found.status ?? 200, { "cache-control": "private, no-cache" });
 });
 site.onError((e, c) => {
+  if (e instanceof Oops) return c.text(e.message, e.status);
   console.error(e);
   return c.text("Something broke on our side. Try again in a minute.", 500);
 });

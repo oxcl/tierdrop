@@ -1,10 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
-import sets from "../lib/photos.json";
+import { getSet } from "./store.ts";
 
 /** What everyone on a rope gets told. `you` and `seen` differ per person. */
 export type Rope = {
   phase: "lobby" | "count" | "pull" | "won" | "over";
-  set: number; pair: [number, number]; count: number; score: [number, number]; crowd: [number, number];
+  /** Which set the photos are from, by id. */
+  set: string; pair: [number, number]; count: number; score: [number, number]; crowd: [number, number];
   /** -100 (side 1 has it) to 100 (side 0 has it). */
   pull: number;
   /** How far one tap from your side goes right now. */
@@ -23,7 +24,8 @@ const IDLE_MS = 5 * 60_000;
 /** One tug of war. Everyone holds a socket to it, and nothing is stored: when they've all left, it's gone. */
 export class Tug extends DurableObject<Env> {
   private people = new Map<WebSocket, Puller>();
-  private set = -1;
+  private set = "";
+  private size = 0;
   private deck: number[] = [];
   private game = { phase: "lobby" as Rope["phase"], pair: [0, 1] as [number, number], count: 0, score: [0, 0] as [number, number], pull: 0 };
   private since = 0;
@@ -33,9 +35,12 @@ export class Tug extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     if (this.people.size >= MOST) return new Response("Full", { status: 403 });
-    const set = Number(new URL(req.url).searchParams.get("set"));
     // Whoever is first decides what it's about.
-    if (this.set < 0) this.set = sets[set] ? set : 0;
+    if (!this.set) {
+      const set = await getSet(new URL(req.url).searchParams.get("set") ?? "");
+      // Two people may have been waiting for that at once.
+      if (!this.set) [this.set, this.size] = set ? [set.id, set.pics.length] : ["women", (await getSet("women"))!.pics.length];
+    }
     const { 0: theirs, 1: ours } = new WebSocketPair();
     ours.accept();
     const [a, b] = this.crowd;
@@ -107,7 +112,7 @@ export class Tug extends DurableObject<Env> {
 
   private count(n: number) {
     if (n === 3) {
-      if (this.deck.length < 2) this.deck = sets[this.set].pics.map((_, k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+      if (this.deck.length < 2) this.deck = Array.from({ length: this.size }, (_, k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
       this.game.pair = [this.deck.pop()!, this.deck.pop()!];
       this.game.pull = 0;
     }
