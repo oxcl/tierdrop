@@ -8,10 +8,15 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
-.dev.vars
+.dev.vars*
+!.dev.vars.example
 .wrangler/
 dist/
 web/public/e/
 web/public/logo/
 web/lib/logos.json
 worker-configuration.d.ts
+*.p12
+*.pem
+google-services.json
+*service-account*.json
