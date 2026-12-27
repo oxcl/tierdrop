@@ -1,4 +1,5 @@
 import { type CSSProperties, type MouseEvent, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { GOLD, burst, jolt, middle, party } from "@/lib/fx";
 import { nameFrom } from "@/lib/names";
 import photos from "@/lib/photos.json";
 import { buzz, play, wake } from "@/lib/sound";
@@ -109,8 +110,9 @@ const Strip = ({ rows }: { rows: { label: ReactNode; pic: Pic; color?: string }[
 /**
  * Two photos that fill the screen. The pick grows and pushes the other one off. Then the next pair closes over it,
  * or, when the winner `stays`, it makes room for the next challenger. `round` is announced when it changes.
+ * `heat` goes from 0 to 1 as the game nears its end, and everything gets louder with it.
  */
-function Versus({ pair, note, onPick, badge, stays, round }: { pair: [Pic, Pic]; note: string; onPick: (k: number) => void; badge?: ReactNode[]; stays?: boolean; round?: string }) {
+function Versus({ pair, note, onPick, badge, stays, round, heat }: { pair: [Pic, Pic]; note: string; onPick: (k: number) => void; badge?: ReactNode[]; stays?: boolean; round?: string; heat: number }) {
   const [won, setWon] = useState<number | null>(null);
   const [before, setBefore] = useState<{ n: number; pic: Pic | null; round?: string }>({ n: 0, pic: null, round });
   const latest = useRef(onPick);
@@ -120,15 +122,24 @@ function Versus({ pair, note, onPick, badge, stays, round }: { pair: [Pic, Pic];
     const t = setTimeout(() => { setBefore({ n: before.n + 1, pic: pair[won], round }); setWon(null); latest.current(won); }, 640);
     return () => clearTimeout(t);
   }, [won]);
+  const last = heat >= 1;
+  const pick = (k: number, el: Element) => {
+    play("pick", 0.9 + heat * 0.45);
+    buzz(last ? [30, 30, 60] : 12 + Math.round(heat * 14));
+    burst(last ? GOLD : ["#fff", "#ffc53d", "#ff3d7f"], 0.9 + heat * 1.3);
+    jolt(el.parentElement, 5 + heat * 9);
+    setWon(k);
+  };
   const announce = before.n > 0 && before.round !== round ? round : undefined;
   return (
-    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "a-round" : ""}`}>
+    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "a-round" : ""} ${last ? "a-last-one" : ""}`}>
       {!stays && before.pic && won === null && <div className="under"><Photos pic={before.pic} /></div>}
       {announce && won === null && <h2 key={announce}>{announce}</h2>}
       {pair.map((p, k) => (
-        <button key={stays ? p.src : `${before.n}-${k}`} className={won === null ? "" : won === k ? "a-won" : "a-lost"} disabled={won !== null} onClick={() => { play("pick"); buzz(); setWon(k); }}><Photos pic={p}>{badge?.[k]}</Photos></button>
+        <button key={stays ? p.src : `${before.n}-${k}`} className={won === null ? "" : won === k ? "a-won" : "a-lost"} disabled={won !== null} onClick={(e) => pick(k, e.currentTarget)}><Photos pic={p}>{badge?.[k]}</Photos></button>
       ))}
       <em key={note} className={won === null ? "" : "gone"}>{note}</em>
+      <span className="a-heat" style={{ "--heat": heat } as CSSProperties} />
     </div>
   );
 }
@@ -139,7 +150,9 @@ function Knockout({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const [out, setOut] = useState<Pic[]>([]);
   const k = through.length * 2;
   const name = round.length === 2 ? "Final" : round.length === 4 ? "Semi-final" : round.length === 8 ? "Quarter-final" : `Round of ${round.length}`;
-  return <Versus round={name} pair={[round[k], round[k + 1]]} note={round.length === 2 ? name : `${name} · ${k / 2 + 1}/${round.length / 2}`} onPick={(w) => {
+  // Every round takes one fewer decision than it has photos.
+  const total = round.length + out.length - through.length - 1;
+  return <Versus heat={total > 1 ? out.length / (total - 1) : 1} round={name} pair={[round[k], round[k + 1]]} note={round.length === 2 ? name : `${name} · ${k / 2 + 1}/${round.length / 2}`} onPick={(w) => {
     const [win, lose] = [round[k + w], round[k + 1 - w]];
     const beaten = [lose, ...out];
     setOut(beaten);
@@ -154,12 +167,13 @@ function King({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const [n, setN] = useState(2);
   const [streak, setStreak] = useState(0);
   const [reigns, setReigns] = useState<{ pic: Pic; n: number }[]>([]);
-  const crown = (k: number) => (k === king ? <i key="c" className="a-crown">👑 {streak} in a row</i> : null);
-  return <Versus stays pair={pair} badge={[crown(0), crown(1)]} note={king < 0 ? "Who starts on the throne?" : `${pics.length - n + 1} left to face`} onPick={(w) => {
+  const crown = (k: number) => (k === king ? <i key="c" className={`a-crown ${streak > 2 ? "hot" : ""}`}>{streak > 2 ? "🔥" : "👑"} {streak} in a row</i> : null);
+  return <Versus stays heat={(n - 2) / Math.max(1, pics.length - 2)} pair={pair} badge={[crown(0), crown(1)]} note={king < 0 ? "Who starts on the throne?" : `${pics.length - n + 1} left to face`} onPick={(w) => {
     const held = w === king;
     const now = held ? streak + 1 : 1;
     const past = held || king < 0 ? reigns : [...reigns, { pic: pair[king], n: streak }];
-    if (!held && streak > 2) play("hot");
+    // Holding on for long gets a cheer, and so does ending it.
+    if ((!held && streak > 2) || (held && now % 5 === 0) || now === 3) { play("hot"); burst(["#ff9a3d", "#ffc53d", "#ff3d3d"], 2.4, { x: innerWidth / 2, y: innerHeight / 2 }); }
     if (n >= pics.length) {
       play("win");
       const best = [...past, { pic: pair[w], n: now }].sort((a, b) => b.n - a.n);
@@ -246,7 +260,8 @@ function Rank({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
       for (let k = gap; k !== slot; k += step) next[k] = next[k + step];
     }
     next[slot] = pic;
-    play("drop"); buzz();
+    play("drop", 0.9 + put.filter((p) => p !== null).length * 0.04); buzz();
+    burst(slot ? ["#fff", "#ffc53d"] : GOLD, slot ? 0.6 : 1.5);
     setPut(next); setPicked(null);
   };
   const { ghost, moved, bind } = useDrag((pic, slot, _, rect) => { from(pic, rect); place(pic, slot); });
@@ -293,6 +308,7 @@ function Mini({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
     const next = put.map((t) => t.filter((x) => x !== pic));
     if (tier < TRAY) { const at = onto === null ? -1 : next[tier].indexOf(onto); next[tier].splice(at < 0 ? next[tier].length : at, 0, pic); }
     play(tier < TRAY ? "drop" : "tap", 1.15 - tier * 0.07); buzz();
+    if (tier < TRAY) { burst([TIERS[tier][1], "#fff"], tier ? 0.7 : 1.5); if (!tier) jolt(box.current, 6); }
     setPut(next); setPicked(null);
   };
   const { ghost, moved, bind } = useDrag((pic, tier, onto, rect) => { from(pic, rect); place(pic, tier, onto); });
@@ -333,7 +349,7 @@ function Fmk({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const three = pics.slice(all.length * 3, all.length * 3 + 3);
   const asking = who.indexOf(null);
   const done = asking < 0;
-  const tap = (k: number) => {
+  const tap = (k: number, el: Element) => {
     const has = who.indexOf(k);
     // Tapping someone again takes it back, and whoever was left over gets another chance.
     if (has >= 0) { play("tap"); return setWho(who.map((x, f) => (f === has || (done && f === 2) ? null : x))); }
@@ -341,14 +357,14 @@ function Fmk({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
     next[asking] = k;
     const left = [0, 1, 2].filter((x) => !next.includes(x));
     if (left.length === 1) next[next.indexOf(null)] = left[0];
-    play(left.length === 1 ? "drop" : "pick"); buzz(); setWho(next);
+    play(left.length === 1 ? "drop" : "pick", 1 - asking * 0.1); buzz(20); burst([FATE[asking].color, "#fff"], 1.1); jolt(el, 6); setWho(next);
   };
   return (
     <div className="a-fmk">
       <h2 key={`${all.length}-${asking}`}>{done ? "Tap anyone to change your mind" : <>Who would you <b style={{ color: ["#ff5c94", "#ffc53d", "#aab0cc"][asking] }}>{FATE[asking].label.toLowerCase()}</b>?</>}</h2>
       {three.map((p, k) => {
         const f = who.indexOf(k);
-        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={() => tap(k)}><Photos pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photos></button>;
+        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={(e) => tap(k, e.currentTarget)}><Photos pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photos></button>;
       })}
       <button className="a-btn" disabled={!done} onClick={() => {
         const next = [...all, who as number[]];
@@ -371,11 +387,13 @@ function Team({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   const tap = (k: number) => {
     if (team.includes(k)) { play("tap"); return setTeam(team.filter((x) => x !== k)); }
     if (!canPay(k)) { play("drop", 0.7); buzz([20, 40, 20]); setNo(k); setTimeout(() => setNo(-1), 400); return; }
-    play("pick"); buzz(); setTeam([...team, k]);
+    play(price(k) === left ? "hot" : "pick", 1.25 - price(k) * 0.07); buzz(8 + price(k) * 5);
+    burst(["#4be08a", "#fff", "#ffc53d"], price(k) === left ? 2.2 : 0.4 + price(k) * 0.2);
+    setTeam([...team, k]);
   };
   return (
     <div className="a-team">
-      <h2><b>${left}</b> left<small>{team.length ? `${team.length} on your team` : "Spend it however you like"}</small></h2>
+      <h2><b key={left}>${left}</b> left<small>{team.length ? `${team.length} on your team` : "Spend it however you like"}</small></h2>
       <div className="a-shop" style={{ gridTemplateColumns: `auto repeat(${wide}, 1fr)` }}>
         {shop.map((p, k) => [k % wide === 0 && <strong key={`p${k}`}>${price(k)}</strong>,
           <button key={p.src} aria-pressed={team.includes(k)} className={`${team.includes(k) ? "in" : !canPay(k) ? "dear" : ""} ${no === k ? "no" : ""}`} onClick={() => tap(k)}><Photo pic={p} />{team.includes(k) && <i>✓</i>}</button>])}
@@ -399,7 +417,7 @@ function Last({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   useEffect(() => {
     if (!over) return;
     // The last one falls first, then the survivor grows from where they stood.
-    const a = setTimeout(() => { play("win"); buzz([20, 40, 60]); setZoom({ pic: nine[last], from: cells.current[last]!.getBoundingClientRect() }); }, 480);
+    const a = setTimeout(() => { play("win"); buzz([20, 40, 60]); burst(GOLD, 2.4, middle(cells.current[last]!)); setZoom({ pic: nine[last], from: cells.current[last]!.getBoundingClientRect() }); }, 480);
     const b = setTimeout(() => end(<Winner pic={nine[last]} title="Last one standing"><Strip rows={[...out].reverse().map((x, n) => ({ pic: nine[x], label: n + 2 }))} /></Winner>), 1080);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [over]);
@@ -412,7 +430,7 @@ function Last({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
           return (
             <button key={p.src} ref={(el) => { cells.current[k] = el; }} disabled={over} className={gone < 0 ? "" : "gone-home"} aria-label={gone < 0 ? p.name : `Bring back ${p.name}`} onClick={() => {
               if (gone >= 0) { play("swoosh"); return setOut(out.filter((x) => x !== k)); }
-              play("drop", 0.7 + out.length * 0.05); buzz(20);
+              play("drop", 0.7 + out.length * 0.05); buzz(20); burst(["#fff", "#9aa0b5"], 0.7);
               setOut([...out, k]);
             }}>
               <strong>{gone < 0 ? "" : nine.length - gone}</strong>
@@ -467,8 +485,8 @@ function Tug({ set, leave }: { set: number; leave: () => void }) {
   useEffect(() => {
     if (!rope) return;
     const mine = rope.score[rope.you] > rope.score[1 - rope.you];
-    if (phase === "won") { play(rope.pull > 0 === (rope.you === 0) ? "hot" : "drop"); buzz([30, 40, 60]); }
-    if (phase === "over" && mine) play("win");
+    if (phase === "won") { play(rope.pull > 0 === (rope.you === 0) ? "hot" : "drop"); buzz([30, 40, 60]); if (rope.pull > 0 === (rope.you === 0)) burst(GOLD, 3, { x: innerWidth / 2, y: innerHeight / 2 }); }
+    if (phase === "over" && mine) { play("win"); party(); }
   }, [phase]);
 
   if (line === "idle") return <div className="a-sum"><h1>Still there?</h1><p>The rope got tired of waiting.</p><button className="a-btn" onClick={() => setLine("open")}>Grab it again</button></div>;
@@ -500,7 +518,7 @@ function Tug({ set, leave }: { set: number; leave: () => void }) {
   return (
     <div className={`a-tug ${phase}`} style={{ gridTemplateRows: `${50 - ours * 0.42}fr ${50 + ours * 0.42}fr` }} onPointerDown={(e) => {
       if (phase !== "pull") return;
-      wake(); play("tap", 0.9 + ours / 250); taps.current.made++; redraw((x) => x + 1);
+      wake(); play("tap", 0.9 + ours / 250); taps.current.made++; burst(["#fff", "#ffc53d"], 0.35); redraw((x) => x + 1);
       e.currentTarget.lastElementChild!.animate([{ transform: "scale(1.025)" }, { transform: "none" }], 120);
     }}>
       {[them, us].map((side, k) => (
@@ -534,6 +552,7 @@ export function Arcade() {
   const pics: Pic[] = set < 0 ? mine : (sets[set]?.pics ?? []);
   // Starts loading as soon as a set is on screen, well before the first game.
   useEffect(() => warm(pics), [set, mine]);
+  const finish = (e: ReactNode) => { setResult(e); party(); buzz([30, 50, 30, 50, 90]); };
   const start = (g: Game) => {
     wake();
     play("swoosh"); setResult(null); setRun({ key: run.key + 1, pics: shuffle(pics) }); setGame(g); scrollTo(0, 0);
@@ -550,7 +569,7 @@ export function Arcade() {
   if (game) return (
     <main className="arc" key={run.key}>
       <header><button aria-label="Leave" onClick={() => setGame(null)}>✕</button><b>{game.name}</b></header>
-      {result ?? <game.Play pics={run.pics} end={setResult} />}
+      {result ?? <game.Play pics={run.pics} end={finish} />}
       {result && <footer><button className="a-btn" onClick={() => start(game)}>Again</button><button className="a-btn quiet" onClick={() => setGame(null)}>Another game</button></footer>}
     </main>
   );
