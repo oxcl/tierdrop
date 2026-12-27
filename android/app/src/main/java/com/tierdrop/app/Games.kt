@@ -12,7 +12,6 @@ enum class Means { Place, Mark, Price, Tier, Streak }
 class Mark(val label: String, val color: Long, val worth: Double)
 
 private const val PINK = 0xFFFF3D7F
-private const val GOLD = 0xFFFFC53D
 private const val GREY = 0xFF5B6078
 private const val GREEN = 0xFF1F9D55
 private const val ORANGE = 0xFFFF9A3D
@@ -30,7 +29,6 @@ val WHEEL = listOf("Soulmate", "Roommate", "Nemesis")
 /** The same games as on the website, in web/lib/games.ts. [round] and [alone] are how many it gets in a mix, and on its own. */
 enum class Game(val id: String, val title: String, val line: String, val min: Int, val means: Means, val round: Int, val alone: Int, val marks: List<Mark> = emptyList()) {
     Knockout("knockout", "Knockout", "Two in, one stays. Down to a winner.", 4, Means.Place, 4, 8),
-    Fmk("fmk", "Fuck, Marry, Kill", "Three people. No skipping.", 3, Means.Mark, 3, 9, listOf(Mark("Fuck", PINK, .9), Mark("Marry", GOLD, 1.0), Mark("Kill", GREY, .0))),
     Smash("smash", "Smash or pass", "Swipe right, or don't.", 4, Means.Mark, 5, 12, listOf(Mark("Smash", PINK, .95), Mark("Pass", GREY, .1))),
     Save("save", "Save one", "Four of them. Three seconds.", 4, Means.Mark, 12, 20, listOf(Mark("Saved", GREEN, .95))),
     Likely("likely", "Who would…?", "Trust your gut.", 4, Means.Mark, 12, 20, ASKS.map { Mark(it.second, PURPLE, .5) }),
@@ -55,7 +53,7 @@ enum class Game(val id: String, val title: String, val line: String, val min: In
         else -> (if (this == Knockout && at > 1) "3–4" else "$v") to null
     }
     /** How many photos next to each other when showing an outcome. */
-    fun across(n: Int) = when (this) { Rated -> 2; Fmk, Last, Likely, Wheel, Save -> 3; else -> if (n > 5) minOf(5, (n + 1) / 2) else n }
+    fun across(n: Int) = when (this) { Rated -> 2; Last, Likely, Wheel, Save -> 3; else -> if (n > 5) minOf(5, (n + 1) / 2) else n }
 
     companion object { fun of(id: String?) = entries.find { it.id == id } }
 }
@@ -80,7 +78,7 @@ data class Pic(
 @Serializable
 data class PhotoSet(val id: String, val title: String, val author: String? = null, val authorId: String? = null, val plays: Int = 0, val pics: List<Pic>, val top: Top? = null, val mix: List<String> = emptyList()) {
     /** What it's played with, in order. Whoever made the set chose that. */
-    val games get() = mix.mapNotNull(Game::of).filter { it.min <= pics.size }.distinct().ifEmpty { listOf(Game.Fmk, Game.Knockout) }
+    val games get() = mix.mapNotNull(Game::of).filter { it.min <= pics.size }.distinct().ifEmpty { listOf(Game.Smash, Game.Knockout) }
 }
 
 /** Whoever wins most often in a set, and in how many percent of the games. */

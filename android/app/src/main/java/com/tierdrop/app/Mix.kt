@@ -30,7 +30,6 @@ fun sizeOf(game: Game, n: Int, alone: Boolean): Int {
     val most = min(n, if (alone) game.alone else game.round)
     return when (game) {
         Game.Knockout -> 1 shl floor(log2(most.toFloat())).toInt()
-        Game.Fmk -> most - most % 3
         Game.Save, Game.Likely -> most - most % 4
         Game.Team -> most - most % 5
         else -> most

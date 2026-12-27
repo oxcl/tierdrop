@@ -23,7 +23,7 @@ import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import kotlin.concurrent.thread
 
-/** Ads from Google AdMob. They're Google's own test ads until gradle.properties has the numbers of a real account. Without ads, or without a connection, everything goes on as if there were none. */
+/** Ads from Google AdMob. There are none until gradle.properties has the numbers of an account. Without ads, or without a connection, everything goes on as if there were none. */
 class Ads(private val app: Application) {
     private val main = Handler(Looper.getMainLooper())
     private val consent by lazy { UserMessagingPlatform.getConsentInformation(app) }
@@ -41,6 +41,7 @@ class Ads(private val app: Application) {
 
     /** Asks for permission first, in the countries where that's needed. */
     fun start(activity: Activity) {
+        if (BuildConfig.ADMOB_APP.isEmpty()) return
         // Ads are drawn by the WebView. Phones are without one while it updates, and then Google's library crashes.
         if (runCatching { WebView.getCurrentWebViewPackage() }.getOrNull() == null) return
         // The test account has no such question to ask.

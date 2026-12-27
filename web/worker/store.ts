@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { type GameId, type Outcome, type Shared, counted, everyone, fits } from "../lib/games.ts";
+import { type GameId, type Outcome, type Shared, counted, everyone, fits, gameOf } from "../lib/games.ts";
 import { LONGEST, moves } from "../lib/moving.ts";
 import { MOST_ROUNDS, type Round, best, cleanMix } from "../lib/mix.ts";
 import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
@@ -145,8 +145,9 @@ const picsOf = (kept: string): Pic[] => (JSON.parse(kept) as Kept).map(({ name, 
 });
 const toSet = (r: any): PhotoSet => {
   const pics = picsOf(r.items);
-  // Sets from before people could choose the games get a few that nearly always work.
-  return { id: r.id, title: r.title, mix: cleanMix(r.mix ? JSON.parse(r.mix) : ["fmk", "mini", "knockout"], pics.length), author: r.author, authorId: r.user_id, plays: r.plays, pics };
+  // Sets from before people could choose the games, or with only games that are gone, get a few that nearly always work.
+  const mix = cleanMix(r.mix && JSON.parse(r.mix), pics.length);
+  return { id: r.id, title: r.title, mix: mix.length ? mix : cleanMix(["smash", "mini", "knockout"], pics.length), author: r.author, authorId: r.user_id, plays: r.plays, pics };
 };
 
 /** What people shared with everyone, most popular first, or everything of one person. */
@@ -255,14 +256,15 @@ export async function addResult(user: User, body: any): Promise<string> {
   return id;
 }
 
-/** Results from before there were mixes are a single game. */
-const roundsOf = (r: any): Round[] => (r.game === "mix" ? JSON.parse(r.outcome) : [{ game: r.game as GameId, deal: JSON.parse(r.deal), outcome: JSON.parse(r.outcome) }]);
+/** Results from before there were mixes are a single game. Rounds of games that are gone are left out. */
+const roundsOf = (r: any): Round[] => (r.game === "mix" ? JSON.parse(r.outcome) : [{ game: r.game as GameId, deal: JSON.parse(r.deal), outcome: JSON.parse(r.outcome) }]).filter((x: Round) => gameOf(x.game));
 
 export async function getResult(id: string): Promise<Shared | null> {
   const [r] = await q("select r.*, u.name from results r join users u on u.id = r.user_id where r.id = ?", id);
   const set = r && (await getSet(r.set_id));
   if (!set) return null;
   const rounds = roundsOf(r);
+  if (!rounds.length) return null;
   const tally = await q("select game, item, slot, n from tallies where set_id = ? and game in (select value from json_each(?))", r.set_id, JSON.stringify(["mix", ...rounds.map((x) => x.game)]));
   const n = (game: string, item: number, slot?: number) => tally.reduce((sum, t) => sum + (t.game === game && t.item === item && (slot === undefined || t.slot === slot) ? t.n : 0), 0);
   const part = (n: number, of: number) => (of < CROWD_MIN ? null : Math.round((100 * n) / of));
@@ -274,7 +276,7 @@ export async function getResult(id: string): Promise<Shared | null> {
       return { game, deal, outcome, crowd: outcome.map(([k], at) => {
         const slot = same.get(k);
         if (slot === undefined || (same.size === 1 && at > 0)) return null;
-        // Not everyone gets dealt everyone. With tiers and fates it's known who did, otherwise it's out of all games.
+        // Not everyone gets dealt everyone. With tiers and marks it's known who did, otherwise it's out of all games.
         return part(n(game, k, slot), everyone(game) ? n(game, k) : n(game, -1));
       }) };
     }),
@@ -287,7 +289,8 @@ export async function myResults(user: User) {
      where r.user_id = ? order by r.created_at desc limit 50`, user.id);
   return rows.flatMap((r) => {
     const pics = r.items ? picsOf(r.items) : ourSet(r.set_id)?.pics;
-    const top = pics?.[best(roundsOf(r))];
+    const rounds = roundsOf(r);
+    const top = rounds.length ? pics?.[best(rounds)] : undefined;
     return top ? [{ id: r.id as string, set: (r.title ?? ourSet(r.set_id)!.title) as string, top: { ...top, more: undefined } }] : [];
   });
 }

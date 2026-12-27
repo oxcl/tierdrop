@@ -1,6 +1,6 @@
 import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GOLD, burst, jolt } from "@/lib/fx";
-import { ASKS, FATE, askFrom, type GameId, TIERS, WHEEL, gameOf } from "@/lib/games";
+import { ASKS, askFrom, type GameId, TIERS, WHEEL, gameOf } from "@/lib/games";
 import { shuffle } from "@/lib/mix";
 import { buzz, play } from "@/lib/sound";
 import type { Pic } from "@/lib/types";
@@ -245,42 +245,6 @@ function Mini({ pics, end }: Playing) {
   );
 }
 
-/** Asks for one at a time. The last one standing has no say in it. */
-function Fmk({ pics, end }: Playing) {
-  const rounds = Math.floor(pics.length / 3);
-  const [all, setAll] = useState<number[][]>([]);
-  // Who gets which fate, by place on the screen.
-  const [who, setWho] = useState<(number | null)[]>([null, null, null]);
-  const three = pics.slice(all.length * 3, all.length * 3 + 3);
-  const asking = who.indexOf(null);
-  const done = asking < 0;
-  const tap = (k: number, el: Element) => {
-    const has = who.indexOf(k);
-    // Tapping someone again takes it back, and whoever was left over gets another chance.
-    if (has >= 0) { play("tap"); return setWho(who.map((x, f) => (f === has || (done && f === 2) ? null : x))); }
-    const next = [...who];
-    next[asking] = k;
-    const left = [0, 1, 2].filter((x) => !next.includes(x));
-    if (left.length === 1) next[next.indexOf(null)] = left[0];
-    play(left.length === 1 ? "drop" : "pick", 1 - asking * 0.1); buzz(20); burst([FATE[asking].color, "#fff"], 1.1); jolt(el, 6); setWho(next);
-  };
-  return (
-    <div className="a-fmk">
-      <h2 key={`${all.length}-${asking}`}>{done ? "Tap anyone to change your mind" : <>Who would you <b style={{ color: ["#ff5c94", "#ffc53d", "#aab0cc"][asking] }}>{FATE[asking].label.toLowerCase()}</b>?</>}</h2>
-      {three.map((p, k) => {
-        const f = who.indexOf(k);
-        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={(e) => tap(k, e.currentTarget)}><Photos pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photos></button>;
-      })}
-      <button className="a-btn" disabled={!done} onClick={() => {
-        const next = [...all, who as number[]];
-        if (next.length < rounds) { play("swoosh"); setAll(next); setWho([null, null, null]); return; }
-        play("win");
-        end(next.flatMap((w, r) => w.map((k, f): Row => [pics[r * 3 + k], f])));
-      }}>{done ? (all.length + 1 < rounds ? "Next three" : "Done") : rounds > 1 ? `${all.length + 1} of ${rounds}` : "One each"}</button>
-    </div>
-  );
-}
-
 function Team({ pics, end, fixed }: Playing) {
   const wide = Math.min(4, Math.floor(pics.length / 5));
   const [shop, setShop] = useState(() => pics.slice(0, wide * 5));
@@ -485,5 +449,5 @@ function Wheel({ pics, end }: Playing) {
 }
 
 export const PLAY: Record<GameId, (p: Playing) => ReactNode> = {
-  knockout: Knockout, fmk: Fmk, smash: swiper("smash"), save: Save, likely: Likely, last: Last, wheel: Wheel, rated: swiper("rated"), team: Team, rank: Rank, mini: Mini, king: King,
+  knockout: Knockout, smash: swiper("smash"), save: Save, likely: Likely, last: Last, wheel: Wheel, rated: swiper("rated"), team: Team, rank: Rank, mini: Mini, king: King,
 };

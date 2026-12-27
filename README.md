@@ -1,6 +1,6 @@
 # Tierdrop
 
-Open a list, like dream cars or your ideal type, and hit Play. Every round is another game that takes a few taps: smash or pass, Fuck Marry Kill, save one, who would…, stop the wheel, a $15 team, a mini tier list, knockout and more. Whoever made the list chose which ones, and the last round is between your favourites. Or play tug of war with it, live, everyone on their own phone. Full photos, several per person, or your own. Every finished mix is a link and a picture to send around, and friends can play the very same rounds and compare.
+Open a list, like dream cars or your ideal type, and hit Play. Every round is another game that takes a few taps: smash or pass, save one, who would…, stop the wheel, a $15 team, a mini tier list, knockout and more. Whoever made the list chose which ones, and the last round is between your favourites. Or play tug of war with it, live, everyone on their own phone. Full photos, several per person, or your own. Every finished mix is a link and a picture to send around, and friends can play the very same rounds and compare.
 
 - `web/`: website and API: one Cloudflare Worker, with React in the browser and no framework. The Android app uses the same API.
 - `android/`: native app (Kotlin, Jetpack Compose).

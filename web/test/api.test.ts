@@ -20,7 +20,7 @@ const jpeg = (w: number, h: number) => { const b = new Uint8Array(64); b.set([0x
 const send = (token: string, b: Uint8Array) => call("POST", "/images", token, b, { "content-type": "image/jpeg" });
 async function draft(token: string, over = {}) {
   const ids = await Promise.all([1, 2, 3, 4, 5].map(async () => (await send(token, jpeg(900, 1200))).body.id as string));
-  return { title: "Test set", public: true, mix: ["fmk", "knockout"], items: ["A", "B", "C", ""].map((name, k) => ({ name, shots: k ? [{ id: ids[k] }] : [{ id: ids[0], wide: true }, { id: ids[4] }] })), ...over };
+  return { title: "Test set", public: true, mix: ["smash", "knockout"], items: ["A", "B", "C", ""].map((name, k) => ({ name, shots: k ? [{ id: ids[k] }] : [{ id: ids[0], wide: true }, { id: ids[4] }] })), ...over };
 }
 const make = async (token: string, over = {}) => (await call("POST", "/sets", token, await draft(token, over))).body.id as string;
 const DEAL = [2, 0, 1, 3];
@@ -105,17 +105,17 @@ describe("api", () => {
     expect((await call("POST", "/results", a.token, one("nope", "knockout", DEAL, [[0, 1]]))).status).toBe(404);
     // Ours count too. What everyone did with whoever they got.
     let last: any;
-    for (const [p, order] of [[a, [0, 1, 2]], [b, [0, 1, 2]], [c, [1, 0, 2]]] as const) last = await call("POST", "/results", p.token, one("women", "fmk", [0, 1, 2], order.map((k, f) => [k, f])));
+    for (const [p, said] of [[a, [0, 1, 1]], [b, [0, 1, 1]], [c, [1, 0, 1]]] as const) last = await call("POST", "/results", p.token, one("women", "smash", [0, 1, 2], said.map((v, k) => [k, v])));
     expect(last.body.rounds[0].crowd).toEqual([33, 33, 100]);
-    expect((await call("GET", `/results/${last.body.id}`)).body).toMatchObject({ rounds: [{ game: "fmk", deal: [0, 1, 2] }], set: { id: "women" } });
+    expect((await call("GET", `/results/${last.body.id}`)).body).toMatchObject({ rounds: [{ game: "smash", deal: [0, 1, 2] }], set: { id: "women" } });
   });
   it("plays a set with the games its maker chose, and keeps the whole mix as one result", async () => {
     const { token } = await person();
     for (const mix of [[], ["nope"], ["team", "mini"], undefined]) expect((await call("POST", "/sets", token, await draft(token, { mix }))).status).toBe(400);
-    const id = await make(token, { mix: ["king", "team", "fmk", "king", "knockout"] });
+    const id = await make(token, { mix: ["king", "team", "smash", "king", "knockout"] });
     // Four photos aren't enough for a $15 team, and nothing comes twice.
-    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["king", "fmk", "knockout"]);
-    const rounds = [{ game: "king", deal: DEAL, outcome: [[1, 3]] }, { game: "fmk", deal: [0, 1, 2], outcome: [[0, 0], [1, 1], [2, 2]] }, { game: "knockout", deal: DEAL, outcome: [[2, 1], [1, 2]] }];
+    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["king", "smash", "knockout"]);
+    const rounds = [{ game: "king", deal: DEAL, outcome: [[1, 3]] }, { game: "smash", deal: [0, 1, 2], outcome: [[0, 0], [1, 1], [2, 0]] }, { game: "knockout", deal: DEAL, outcome: [[2, 1], [1, 2]] }];
     const res = await call("POST", "/results", token, { set: id, rounds });
     expect(res.body).toMatchObject({ best: 2, share: null, rounds });
     expect((await call("GET", "/me", token)).body.results[0]).toMatchObject({ id: res.body.id, set: "Test set", top: { name: "C" } });
@@ -123,7 +123,16 @@ describe("api", () => {
     // From before there were mixes.
     await env.DB.prepare("update sets set mix = null where id = ?").bind(id).run();
     await env.DB.prepare("insert into results (id, set_id, game, user_id, deal, outcome, first, created_at) select 'oldone', set_id, 'knockout', user_id, '[0,1,2,3]', '[[3,1],[0,2]]', 0, 0 from results where id = ?").bind(res.body.id).run();
-    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["fmk", "knockout"]);
+    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["smash", "knockout"]);
+    // A game that's gone now: the rest still shows, and nobody can send it in anymore.
+    const gone = { game: "fmk", deal: [0, 1, 2], outcome: [[0, 0], [1, 1], [2, 2]] };
+    for (const [name, all] of [["gone1", [gone, rounds[2]]], ["gone2", [gone]]] as const) await env.DB.prepare("insert into results (id, set_id, game, user_id, deal, outcome, first, created_at) select ?, set_id, 'mix', user_id, '[]', ?, 0, 0 from results where id = ?").bind(name, JSON.stringify(all), res.body.id).run();
+    expect((await call("GET", "/results/gone1")).body).toMatchObject({ best: 2, rounds: [{ game: "knockout" }] });
+    expect((await call("GET", "/results/gone2")).status).toBe(404);
+    expect((await call("GET", "/me", token)).body.results.map((r: any) => r.id)).not.toContain("gone2");
+    expect((await call("POST", "/results", token, { set: id, rounds: [gone] })).status).toBe(400);
+    await env.DB.prepare("update sets set mix = '[\"fmk\"]' where id = ?").bind(id).run();
+    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["smash", "knockout"]);
     expect((await call("GET", "/results/oldone")).body).toMatchObject({ best: 3, rounds: [{ game: "knockout", deal: [0, 1, 2, 3] }] });
   });
   it("hides a set after three different reporters, and an admin can restore it", async () => {
@@ -196,32 +205,31 @@ describe("games", () => {
     expect(fits("team", 20, [...Array(15).keys()], [[0, 5], [1, 5], [2, 5]])).toBe(true);
     expect(fits("team", 20, [...Array(15).keys()], [[0, 5], [1, 5], [2, 5], [3, 1]])).toBe(false);
     expect(fits("king", 4, DEAL, [[0, 2], [1, 1], [0, 1]])).toBe(true);
-    expect(fits("fmk", 6, [0, 1, 2], [[0, 0], [1, 2], [2, 1]])).toBe(false);
     expect(fits("mini", 6, [0, 1, 2], [[0, 0], [1, 0], [2, 4]])).toBe(true);
     expect(fits("rank", 6, [0, 1], [[5, 1]])).toBe(false);
   });
   it("compares two people", () => {
     expect(alike("rank", [[0, 1], [1, 2], [2, 3]], [[2, 1], [1, 2], [0, 3]])).toBe(0);
     expect(alike("rank", [[0, 1], [1, 2], [2, 3]], [[0, 1], [1, 2], [2, 3]])).toBe(100);
-    expect(alike("fmk", [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 1], [1, 2]])).toBe(33);
+    expect(alike("wheel", [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 1], [1, 2]])).toBe(33);
     expect(alike("team", [[0, 5], [1, 5]], [[0, 5], [3, 1]])).toBe(50);
   });
   it("deals new faces every round, and the favourites in the last one", () => {
     const n = 20;
-    const first = nextDeal("fmk", n, [], 3);
-    const rounds: Round[] = [{ game: "fmk", deal: first, outcome: first.map((k, at) => [k, at % 3]) }];
+    const first = nextDeal("smash", n, [], 3);
+    const rounds: Round[] = [{ game: "smash", deal: first, outcome: first.map((k, at) => [k, at ? 1 : 0]) }];
     const second = nextDeal("mini", n, rounds, 3);
     expect(second.some((k) => first.includes(k))).toBe(false);
     rounds.push({ game: "mini", deal: second, outcome: second.map((k, at) => [k, at < 4 ? 0 : 4]) });
     expect(second).toHaveLength(5);
     const last = nextDeal("knockout", n, rounds, 3);
     expect(last).toHaveLength(4);
-    expect(last.every((k) => k === first[1] || second.slice(0, 4).includes(k))).toBe(true);
-    expect(first.filter((_, at) => at % 3 === 2).some((k) => last.includes(k))).toBe(false);
+    expect(last.every((k) => k === first[0] || second.slice(0, 4).includes(k))).toBe(true);
+    expect(first.slice(1).some((k) => last.includes(k))).toBe(false);
     // Quick: no round of a mix takes more than a handful of decisions, and whatever the number of photos, every game gets a deal it can be played and saved with.
     for (const g of GAMES) for (let n = g.min; n <= 64; n++) for (const alone of [true, false]) {
       const size = sizeOf(g.id, n, alone);
-      expect(size <= n && size >= Math.min(g.min, g.id === "fmk" ? 3 : 4), `${g.id} ${n}`).toBe(true);
+      expect(size <= n && size >= 4, `${g.id} ${n}`).toBe(true);
     }
   });
   it("ends the quick games the way they're played", () => {

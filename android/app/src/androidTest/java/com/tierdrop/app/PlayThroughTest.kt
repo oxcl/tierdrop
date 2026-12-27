@@ -127,7 +127,6 @@ class PlayThroughTest {
         val on = { pics.filter { has(button(it.name)) } }
         when (game) {
             Game.Last -> for (p in pics.take(pics.size / 2)) tap(p.name)
-            Game.Fmk -> for ((n, three) in pics.chunked(3).withIndex()) { tap(three[0].name); tap(three[1].name); tap(if (n == pics.size / 3 - 1) "Done" else "Next three") }
             Game.Team -> { val wide = pics.size / 5; for (x in listOf(0, wide, wide * 2)) tap("${pics[x].name}, $${5 - x / wide}"); tap("That's my team") }
             Game.Smash, Game.Rated -> for ((n, _) in pics.withIndex()) { wait(hasText("${n + 1} of ${pics.size}")); tap(game.marks[n % 2].label) }
             Game.Rank -> { for (n in pics.indices) tap("${n + 1}"); tap("Lock it in") }
@@ -232,25 +231,6 @@ class PlayThroughTest {
         assertTrue(has(hasText("${pics.size - 1} in a row")))
     }
 
-    @Test fun fmk() {
-        val pics = start("men", Game.Fmk)
-        for (r in 0 until 3) {
-            tap(pics[r * 3].name)
-            if (r == 0) shot("fmk-1")
-            tap(pics[r * 3 + 1].name)
-            assertTrue(has(hasText("Kill")))
-            if (r == 0) {
-                shot("fmk-2")
-                // Taking one back frees the last one too.
-                tap(pics[0].name)
-                wait(hasText("Who would you fuck?"))
-                tap(pics[0].name)
-            }
-            tap(if (r < 2) "Next three" else "Done")
-        }
-        done("fmk-end")
-    }
-
     @Test fun team() {
         val pics = start("women", Game.Team)
         fun buy(k: Int, on: Boolean = false) = tap("${pics[k].name}, $${5 - k / 3}${if (on) ", on your team" else ""}")
@@ -314,7 +294,7 @@ class PlayThroughTest {
         }
         val pics = together(files.map { runBlocking { m.own.add(Uri.fromFile(it)) } })
         assertEquals(listOf("Star", 2), listOf(pics[0].name, pics[0].shots.size))
-        ui.runOnUiThread { m.keep(PhotoSet(MINE, "My photos", pics = pics, mix = listOf("fmk", "knockout"))) }
+        ui.runOnUiThread { m.keep(PhotoSet(MINE, "My photos", pics = pics, mix = listOf("likely", "knockout"))) }
         wait(hasText("Yours"))
         shot("own-home")
         ui.runOnUiThread { m.open(Screen.Create) }
@@ -327,25 +307,25 @@ class PlayThroughTest {
         // Whoever makes it picks the games. They're played in the order they were tapped.
         ui.onNode(button("Mini tier list")).performScrollTo()
         shot("own-games")
-        tap("Fuck, Marry, Kill"); tap("Mini tier list"); tap("Fuck, Marry, Kill")
-        assertEquals(listOf("knockout", "mini", "fmk"), m.mine!!.mix)
+        tap("Smash or pass"); tap("Mini tier list"); tap("Who would…?")
+        assertEquals(listOf("knockout", "smash", "mini"), m.mine!!.mix)
         ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("From my phone")
         all(button("Get a link")).onFirst().performScrollTo().performClick()
         ui.waitUntil(20_000) { open?.author != null && m.mine == null }
         val set = open!!
         assertEquals("From my phone", set.title)
-        assertEquals(listOf(Game.Knockout, Game.Mini, Game.Fmk), set.games)
+        assertEquals(listOf(Game.Knockout, Game.Smash, Game.Mini), set.games)
         shot("own-published")
 
         // A friend's result opens from its link, and playing it deals the same photos.
-        val other = runBlocking { m.api.save(set.id, listOf(Round("fmk", listOf(4, 5, 6), listOf(listOf(4, 0), listOf(5, 1), listOf(6, 2))), Round("knockout", listOf(3, 1, 0, 2), listOf(listOf(3, 1), listOf(1, 2))))) }
+        val other = runBlocking { m.api.save(set.id, listOf(Round("last", listOf(4, 5, 6, 0), listOf(listOf(4, 1), listOf(5, 1), listOf(6, 2), listOf(0, 2))), Round("knockout", listOf(3, 1, 0, 2), listOf(listOf(3, 1), listOf(1, 2))))) }
         ui.runOnUiThread { m.link(Uri.parse("${BuildConfig.BASE_URL}/r/${other.id}")) }
         wait(button("My turn"))
         shot("friend")
         tap("My turn")
         begin()
-        assertEquals(listOf(4, 5, 6), go.deal)
-        tap(go.pics[0].name); tap(go.pics[1].name); tap("Done")
+        assertEquals(listOf(4, 5, 6, 0), go.deal)
+        tap(go.pics[0].name); tap(go.pics[1].name)
         begin()
         val mine = go.pics.map { it.name }
         assertEquals(listOf(3, 1, 0, 2).map { set.pics[it].name }, mine)

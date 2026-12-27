@@ -6,11 +6,11 @@ export const MOST_ROUNDS = 6;
 
 /** How many a game gets: a handful of taps, so a mix never drags on. A game that's all there is gets a little more. */
 const SIZE: Record<GameId, [round: number, alone: number]> = {
-  knockout: [4, 8], king: [5, 10], fmk: [3, 9], smash: [5, 12], save: [12, 20], likely: [12, 20], last: [6, 9], wheel: [9, 9], rated: [4, 10], team: [10, 15], rank: [4, 8], mini: [5, 8],
+  knockout: [4, 8], king: [5, 10], smash: [5, 12], save: [12, 20], likely: [12, 20], last: [6, 9], wheel: [9, 9], rated: [4, 10], team: [10, 15], rank: [4, 8], mini: [5, 8],
 };
 export function sizeOf(game: GameId, n: number, alone: boolean): number {
   const most = Math.min(n, SIZE[game][alone ? 1 : 0]);
-  const by = { fmk: 3, team: 5, save: 4, likely: 4 }[game as string] ?? 1;
+  const by = { team: 5, save: 4, likely: 4 }[game as string] ?? 1;
   return game === "knockout" ? 2 ** Math.floor(Math.log2(most)) : most - (most % by);
 }
 

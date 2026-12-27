@@ -58,8 +58,11 @@ Never tap your own ads, and don't ask others to. Google closes accounts for that
 
 5. Full-screen ads after a game are a separate programme, H5 Games Ads. Apply at https://adsense.google.com/start/h5-beta/ and set `ADSENSE_FULL` to `on` once you're in. Google decides who gets it.
 
+### Before either
+Ads wait for a domain of its own: Google looks at the whole domain, not at a subdomain. Once ads are on, take "There are no ads yet" out of `web/components/legal.tsx`.
+
 ### In the app
-AdSense is only for websites, so the app uses AdMob: a big banner below a result, and a full-screen ad, often a video, when someone leaves a finished game, at most once a minute. It shows Google's own test ads until you do this:
+AdSense is only for websites, so the app uses AdMob: a big banner below a result, and a full-screen ad, often a video, when someone leaves a finished game, at most once a minute. It's off until you do this:
 
 1. Make an account at https://admob.google.com and add the Android app.
 2. Make two ad units: an interstitial, and a banner. Put their numbers and the app's in `android/gradle.properties`, under `tierdrop.admob`. The next build has real ads.

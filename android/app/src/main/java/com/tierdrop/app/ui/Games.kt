@@ -92,7 +92,6 @@ class Deal(val pics: List<Pic>, val fixed: Boolean, val sounds: Sounds, val fx: 
 @Composable
 fun Playing(game: Game, d: Deal) = when (game) {
     Game.Knockout -> Knockout(d)
-    Game.Fmk -> Fmk(d)
     Game.Team -> Team(d)
     Game.Last -> Last(d)
     Game.Smash, Game.Rated -> Swipe(d, game)
@@ -430,49 +429,7 @@ private fun Mini(d: Deal) = Table {
 
 // --- all at once --------------------------------------------------------------------------------
 
-private val GREY = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f); this *= ColorMatrix().apply { setToScale(.55f, .55f, .55f, 1f) } })
 private val DULL = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.2f) })
-
-/** Asks for one at a time. The last one standing has no say in it. */
-@Composable
-private fun Fmk(d: Deal) = Table {
-    val rounds = d.pics.size / 3
-    val fates = remember { Game.Fmk.marks.map { it.label } }
-    var all by remember { mutableStateOf(emptyList<List<Int>>()) }
-    /** Who gets which fate, by place on the screen. */
-    var who by remember { mutableStateOf(listOf<Int?>(null, null, null)) }
-    val asking = who.indexOf(null)
-    val done = asking < 0
-    fun tap(k: Int) {
-        val has = who.indexOf(k)
-        // Tapping someone again takes it back, and whoever was left over gets another chance.
-        if (has >= 0) { d.sounds.play("tap"); who = who.mapIndexed { f, x -> if (f == has || (done && f == 2)) null else x }; return }
-        val next = who.toMutableList().also { it[asking] = k }
-        val left = (0..2).filter { it !in next }
-        if (left.size == 1) next[next.indexOf(null)] = left[0]
-        d.sounds.play(if (left.size == 1) "drop" else "pick", 1 - asking * .1f); d.sounds.buzz(20)
-        d.fx.burst(listOf(C.fates[asking], Color.White), 1.1f); d.fx.jolt(6f)
-        who = next
-    }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(3.dp)) {
-        key(all.size, asking) { Ask(if (done) "Tap anyone to change your mind" else "Who would you ${fates[asking].lowercase()}?", modifier = Modifier.padding(bottom = 8.dp).pops(from = .8f)) }
-        for (k in 0..2) key(all.size, k) {
-            val p = d.pics[all.size * 3 + k]
-            val f = who.indexOf(k)
-            val come = remember { Animatable(1f) }
-            LaunchedEffect(Unit) { come.animateTo(0f, tween(450, k * 60, Out)) }
-            Tap({ tap(k) }, Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationX = come.value * size.width }.clipToBounds(), p.name.ifEmpty { "Photo ${k + 1}" }, give = 1f) {
-                Photos(p, Modifier.fillMaxSize(), 22, filter = if (f == 2) GREY else null, dots = Alignment.TopEnd, left = true, low = 4.dp)
-                if (f >= 0) key(f) { Box(Modifier.align(Alignment.BottomEnd).padding(14.dp, 12.dp).pops(from = 2.2f, ms = 280).graphicsLayer { rotationZ = -5f }.clip(RoundedCornerShape(12.dp)).background(C.fates[f]).padding(18.dp, 5.dp)) { Words(fates[f], size = 28, color = if (f == 1) C.ink else Color.White) } }
-            }
-        }
-        Btn(if (!done) { if (rounds > 1) "${all.size + 1} of $rounds" else "One each" } else if (all.size + 1 < rounds) "Next three" else "Done", Modifier.padding(12.dp, 6.dp, 12.dp, 0.dp).fillMaxWidth(), enabled = done) {
-            val next = all + listOf(who.map { it!! })
-            if (next.size < rounds) { d.sounds.play("swoosh"); who = listOf(null, null, null); all = next }
-            else d.end(next.flatMapIndexed { r, w -> w.mapIndexed { fate, k -> d.pics[r * 3 + k] to fate } }, d.pics)
-        }
-    }
-}
 
 @Composable
 private fun Team(d: Deal) = Table {

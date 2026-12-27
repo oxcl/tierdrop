@@ -80,7 +80,6 @@ object C {
     val bad = Color(0xFFFF8B90)
     val shade = Color(0xA8000000)
     val tiers = listOf(Color(0xFFFF5A5F), orange, gold, Color(0xFF2BCB92), blue)
-    val fates = listOf(pink, gold, Color(0xFF5B6078))
 }
 
 /** Quick off the mark, soft landing. Nearly everything moves like this. */

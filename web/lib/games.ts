@@ -1,11 +1,10 @@
-export type GameId = "knockout" | "fmk" | "smash" | "save" | "likely" | "last" | "wheel" | "rated" | "team" | "rank" | "mini" | "king";
+export type GameId = "knockout" | "smash" | "save" | "likely" | "last" | "wheel" | "rated" | "team" | "rank" | "mini" | "king";
 /** How a game went, as [which one, what happened to it]: a place, a tier, a price, a streak or one of the game's own marks. See GAMES for which. */
 export type Outcome = [number, number][];
 
 /** Something that can happen to someone. `worth` is how much that says they're liked, from 0 to 1. */
 export type Mark = { label: string; color: string; worth: number };
-const [PINK, GOLD, GREY, GREEN, ORANGE, PURPLE] = ["#ff3d7f", "#ffc53d", "#5b6078", "#1f9d55", "#ff9a3d", "#7c4dff"];
-export const FATE: Mark[] = [{ label: "Fuck", color: PINK, worth: 0.9 }, { label: "Marry", color: GOLD, worth: 1 }, { label: "Kill", color: GREY, worth: 0 }];
+const [PINK, GREY, GREEN, ORANGE, PURPLE] = ["#ff3d7f", "#5b6078", "#1f9d55", "#ff9a3d", "#7c4dff"];
 export const TIERS = [["S", "#ff5a5f"], ["A", "#ff9a3d"], ["B", "#ffc53d"], ["C", "#2bcb92"], ["D", "#4a9bff"]] as const;
 /** For "Who would…?". Results remember which one by its place, so only ever add at the end. */
 export const ASKS: [ask: string, label: string][] = [
@@ -18,7 +17,6 @@ export const WHEEL = ["Soulmate", "Roommate", "Nemesis"];
 
 export const GAMES: { id: GameId; name: string; line: string; min: number; /** The second number of an outcome. */ means: "place" | "mark" | "price" | "tier" | "streak"; marks?: Mark[] }[] = [
   { id: "knockout", name: "Knockout", line: "Two in, one stays. Down to a winner.", min: 4, means: "place" },
-  { id: "fmk", name: "Fuck, Marry, Kill", line: "Three people. No skipping.", min: 3, means: "mark", marks: FATE },
   { id: "smash", name: "Smash or pass", line: "Swipe right, or don't.", min: 4, means: "mark", marks: [{ label: "Smash", color: PINK, worth: 0.95 }, { label: "Pass", color: GREY, worth: 0.1 }] },
   { id: "save", name: "Save one", line: "Four of them. Three seconds.", min: 4, means: "mark", marks: [{ label: "Saved", color: GREEN, worth: 0.95 }] },
   { id: "likely", name: "Who would…?", line: "Trust your gut.", min: 4, means: "mark", marks: ASKS.map(([, label]) => ({ label, color: PURPLE, worth: 0.5 })) },
@@ -45,10 +43,10 @@ export function markOf(game: GameId, v: number, at: number): { label: string; co
   return { label: g.means === "streak" ? `${v} in a row` : game === "knockout" && at > 1 ? "3–4" : `${v}` };
 }
 /** How many photos next to each other when showing an outcome. */
-export const across = (game: GameId, n: number) => (game === "rated" ? 2 : ["fmk", "last", "likely", "wheel", "save"].includes(game) ? 3 : n > 5 ? Math.min(5, Math.ceil(n / 2)) : n);
+export const across = (game: GameId, n: number) => (game === "rated" ? 2 : ["last", "likely", "wheel", "save"].includes(game) ? 3 : n > 5 ? Math.min(5, Math.ceil(n / 2)) : n);
 
 /** In these, everyone who was dealt ends up somewhere, so it's known who had the choice. */
-export const everyone = (game: GameId) => ["fmk", "mini", "smash", "rated", "last"].includes(game);
+export const everyone = (game: GameId) => ["mini", "smash", "rated", "last"].includes(game);
 /** What the crowd is counted by: only the winner, or everyone and where they ended up. Not when it's about who they happened to be up against. */
 export const counted = (game: GameId, o: Outcome): Outcome => (crowns(game) ? [[o[0][0], 0]] : game === "team" ? o.map(([k]) => [k, 0]) : everyone(game) ? o : []);
 
@@ -62,7 +60,6 @@ export function fits(game: GameId, n: number, deal: unknown, o: unknown): boolea
   const g = gameOf(game)!;
   const top = { place: 10, mark: (g.marks?.length ?? 0) - 1, price: 5, tier: 4, streak: n }[g.means];
   if (what.some((x) => x < (["mark", "tier"].includes(g.means) ? 0 : 1) || x > top)) return false;
-  if (game === "fmk") return o.length % 3 === 0 && what.every((x, k) => x === k % 3);
   if (game === "team") return what.reduce((a, b) => a + b) <= 15;
   return true;
 }
