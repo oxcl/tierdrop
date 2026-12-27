@@ -55,12 +55,16 @@ class PlayThroughTest {
             File(File(ui.activity.filesDir, "shots").apply { mkdirs() }, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
         }
     }
+    /** One game on its own, past its title. */
     private fun start(set: String, game: Game): List<Pic> {
         ui.waitUntil(20_000) { m.ours.isNotEmpty() }
-        ui.runOnUiThread { m.play(m.ours.first { it.id == set }, game) }
+        ui.runOnUiThread { m.play(m.ours.first { it.id == set }.copy(mix = listOf(game.id))) }
         ui.waitForIdle()
-        return (m.stack.last() as Screen.Play).pics
+        begin()
+        return go.pics
     }
+    private val go get() = (m.stack.last() as Screen.Play).go
+    private fun begin() { ui.runOnUiThread { go.ready = true }; ui.waitForIdle() }
     /** The game is over, saved, and can be shared. */
     private fun done(name: String) { try { wait(button("Share")) } catch (e: Throwable) { shot("$name-stuck"); throw e };  shot(name); assertTrue(has(button("Again"))) }
 
@@ -76,15 +80,13 @@ class PlayThroughTest {
         shot("home-2")
         list.performScrollToNode(hasText("Everything"))
         shot("home-3")
-        // A set opens with all its games, and going back leads to the front page again.
+        // A set opens with one big button, and going back leads to the front page again.
         ui.runOnUiThread { m.show("cars") }
         ui.waitUntil(5_000) { open?.id == "cars" }
         Thread.sleep(700)
         shot("set")
-        all(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Tug of war"))
-        shot("set-2")
-        all(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Knockout"))
-        tap("Knockout")
+        assertTrue("nobody has to choose a game", !has(hasText("Knockout")))
+        tap("Play")
         assertTrue(m.stack.last() is Screen.Play)
         ui.runOnUiThread { m.back() }
         ui.waitForIdle()
@@ -96,13 +98,51 @@ class PlayThroughTest {
         wait(hasText("CC", substring = true))
     }
 
+    /** A set as it is: every round another game, the last one between the favourites, and one result for all of it. */
+    @Test fun mix() {
+        ui.waitUntil(20_000) { m.ours.isNotEmpty() }
+        val set = m.ours.first { it.id == "crush" }
+        assertTrue(set.games.size > 3)
+        ui.runOnUiThread { m.play(set) }
+        wait(hasText("Round 1 of ${set.games.size}"))
+        for ((k, game) in set.games.withIndex()) {
+            wait(hasText(game.title))
+            shot("mix-next-$k")
+            // It starts by itself.
+            ui.waitUntil(5_000) { go.ready }
+            assertEquals(game, go.game)
+            val pics = go.pics
+            when (game) {
+                Game.Last -> for (p in pics.drop(1)) tap(p.name)
+                Game.Fmk -> for (three in pics.chunked(3)) { tap(three[0].name); tap(three[1].name); tap(if (three === pics.chunked(3).last() || three.last() == pics.last()) "Done" else "Next three") }
+                Game.Team -> { for (x in listOf(0, 4, 8)) tap("${pics[x].name}, $${5 - x / 3}"); tap("That's my team") }
+                Game.King, Game.Knockout -> {
+                    var turns = 0
+                    while (go.rounds.size == k) {
+                        check(++turns < 40) { "$game doesn't end" }
+                        ui.waitUntil(5_000) { go.rounds.size > k || pics.count { has(button(it.name)) } == 2 }
+                        pics.firstOrNull { has(button(it.name)) }?.let { tap(it.name) }
+                        ui.waitForIdle()
+                    }
+                }
+                else -> error("Not in this set")
+            }
+            if (k < set.games.lastIndex) ui.waitUntil(5_000) { go.rounds.size == k + 1 }
+        }
+        done("mix-end")
+        assertTrue(has(hasText("Your number one")))
+        ui.onNode(hasText("Round ${set.games.size}")).performScrollTo()
+        shot("mix-end-2")
+    }
+
     @Test fun knockout() {
         val pics = start("women", Game.Knockout)
         shot("ko")
+        val order = pics.map { it.name }
+        ui.waitUntil(5_000) { order.count { has(button(it)) } == 2 }
         val first = pics.take(2).firstOrNull { it.more.isNotEmpty() }
         if (first != null) { all(hasContentDescription(first.name) and hasClickAction()).onFirst().performTouchInput { swipeLeft() }; ui.waitForIdle(); shot("ko-swiped"); assertEquals("a swipe isn't a pick", 1, m.stack.size - 1) }
         // Whoever stands higher in the deck always wins, so the first one does.
-        val order = pics.map { it.name }
         repeat(15) { n ->
             assertTrue("still playing in turn $n: ${m.stack.toList().map { it::class.simpleName }}", m.stack.last() is Screen.Play)
             ui.waitUntil(5_000) { order.count { has(button(it)) } == 2 }
@@ -114,6 +154,7 @@ class PlayThroughTest {
         done("ko-end")
         assertTrue(has(hasText(order[0])))
         tap("Again")
+        begin()
         wait(hasText("Round of 16", substring = true))
     }
 
@@ -121,7 +162,7 @@ class PlayThroughTest {
         val pics = start("cars", Game.King)
         for (k in 1 until pics.size) { tap(pics[0].name); if (k == 4) shot("king") }
         done("king-end")
-        assertTrue(has(hasText("Still on the throne, ${pics.size - 1} in a row")))
+        assertTrue(has(hasText("${pics.size - 1} in a row")))
     }
 
     @Test fun fmk() {
@@ -138,7 +179,7 @@ class PlayThroughTest {
                 wait(hasText("Who would you fuck?"))
                 tap(pics[0].name)
             }
-            tap(if (r < 4) "Next three" else "See them all")
+            tap(if (r < 4) "Next three" else "Done")
         }
         done("fmk-end")
     }
@@ -205,35 +246,45 @@ class PlayThroughTest {
         }
         val pics = together(files.map { runBlocking { m.own.add(Uri.fromFile(it)) } })
         assertEquals(listOf("Star", 2), listOf(pics[0].name, pics[0].shots.size))
-        ui.runOnUiThread { m.keep(PhotoSet(MINE, "My photos", pics = pics)) }
+        ui.runOnUiThread { m.keep(PhotoSet(MINE, "My photos", pics = pics, mix = listOf("fmk", "knockout"))) }
         wait(hasText("Yours"))
         shot("own-home")
         ui.runOnUiThread { m.open(Screen.Create) }
-        wait(button("Play now"))
+        wait(button("Try it"))
         shot("own")
         tap("Star")
         wait(button("Done"))
         shot("own-one")
         tap("Done")
+        // Whoever makes it picks the games. They're played in the order they were tapped.
+        ui.onNode(button("Mini tier list")).performScrollTo()
+        shot("own-games")
+        tap("Fuck, Marry, Kill"); tap("Mini tier list"); tap("Fuck, Marry, Kill")
+        assertEquals(listOf("knockout", "mini", "fmk"), m.mine!!.mix)
         ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("From my phone")
         all(button("Get a link")).onFirst().performScrollTo().performClick()
         ui.waitUntil(20_000) { open?.author != null && m.mine == null }
         val set = open!!
         assertEquals("From my phone", set.title)
+        assertEquals(listOf(Game.Knockout, Game.Mini, Game.Fmk), set.games)
         shot("own-published")
 
         // A friend's result opens from its link, and playing it deals the same photos.
-        val other = runBlocking { m.api.save(set.id, Game.Knockout, listOf(3, 1, 0, 2), listOf(listOf(3, 1), listOf(1, 2))) }
+        val other = runBlocking { m.api.save(set.id, listOf(Round("fmk", listOf(4, 5, 6), listOf(listOf(4, 0), listOf(5, 1), listOf(6, 2))), Round("knockout", listOf(3, 1, 0, 2), listOf(listOf(3, 1), listOf(1, 2))))) }
         ui.runOnUiThread { m.link(Uri.parse("${BuildConfig.BASE_URL}/r/${other.id}")) }
         wait(button("My turn"))
         shot("friend")
         tap("My turn")
-        val mine = (m.stack.last() as Screen.Play).pics.map { it.name }
+        begin()
+        assertEquals(listOf(4, 5, 6), go.deal)
+        tap(go.pics[0].name); tap(go.pics[1].name); tap("Done")
+        begin()
+        val mine = go.pics.map { it.name }
         assertEquals(listOf(3, 1, 0, 2).map { set.pics[it].name }, mine)
         for (k in listOf(0, 2)) tap(mine[k])
         ui.waitUntil(10_000) { has(button(mine[0])) && has(button(mine[2])) }
         tap(mine[0])
-        wait(hasText("picked", substring = true))
+        wait(hasText("% the same as", substring = true))
         shot("friend-end")
         ui.runOnUiThread { m.home(); m.open(Screen.You) }
         wait(hasText("What you played"))

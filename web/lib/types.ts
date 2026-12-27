@@ -1,3 +1,4 @@
+import type { GameId } from "./games.ts";
 import photos from "./photos.json";
 
 /** wide: shown whole, with black around it, because cropping it hides what it is.
@@ -7,7 +8,8 @@ export type Shot = { src: string; at?: string; tiny?: string; wide?: boolean };
 export type Pic = Shot & { name: string; more?: Shot[] };
 /** Whoever wins most often in a set, and in how many percent of the games. */
 export type Top = Pic & { share: number };
-export type PhotoSet = { id: string; title: string; author: string | null; authorId: string | null; plays: number; pics: Pic[]; top?: Top };
+/** `mix` is what it's played with, in order. Whoever made the set chose that. */
+export type PhotoSet = { id: string; title: string; mix: GameId[]; author: string | null; authorId: string | null; plays: number; pics: Pic[]; top?: Top };
 /** Enough of a set to show it on the front page. `heat` is how often it was played lately, `faces` are the first few in it. */
 export type SetCard = Omit<PhotoSet, "pics"> & { heat: number; created: number; cover: Shot; faces: Pic[]; count: number };
 
@@ -18,26 +20,28 @@ const shelf = (id: string) => (photos as { id: string; pics: Credited[] }[]).fin
 const named = (...names: string[]) => names.map((n) => everyone.get(n)!);
 
 /** The sets that come with the site, in the order they're shown until enough people have played. Results count by position, so only ever add at the end of one. */
-export const OURS: { id: string; title: string; created: string; pics: Credited[] }[] = [
-  { id: "women", title: "Ideal type: women", created: "2026-12-26", pics: shelf("women") },
-  { id: "kpop", title: "K-pop queens", created: "2026-12-27", pics: [...named("Jennie", "Lisa", "Jisoo"), ...shelf("kpop")] },
-  { id: "actresses", title: "Hollywood's leading ladies", created: "2026-12-27", pics: named("Ana de Armas", "Sydney Sweeney", "Margot Robbie", "Jenna Ortega", "Scarlett Johansson", "Zendaya", "Gal Gadot", "Megan Fox", "Emma Watson", "Natalie Portman", "Monica Bellucci", "Anya Taylor-Joy", "Deepika Padukone") },
-  { id: "men", title: "Ideal type: men", created: "2026-12-26", pics: shelf("men") },
-  { id: "pop", title: "Pop stars", created: "2026-12-27", pics: [...named("Dua Lipa", "Taylor Swift", "Billie Eilish", "Rihanna", "Jennie", "Harry Styles", "Lisa", "Zendaya", "Jisoo"), ...shelf("pop")] },
-  { id: "crush", title: "Celebrity crush", created: "2026-12-27", pics: named("Zendaya", "Timothée Chalamet", "Margot Robbie", "Henry Cavill", "Jennie", "Pedro Pascal", "Sydney Sweeney", "Jacob Elordi", "Dua Lipa", "Michael B. Jordan", "Ana de Armas", "Harry Styles", "Jenna Ortega", "Ryan Gosling", "Taylor Swift", "Idris Elba", "Megan Fox", "Chris Hemsworth", "Lisa", "Keanu Reeves") },
-  { id: "heroes", title: "Hottest superhero", created: "2026-12-27", pics: named("Gal Gadot", "Henry Cavill", "Scarlett Johansson", "Chris Hemsworth", "Margot Robbie", "Jason Momoa", "Zendaya", "Robert Pattinson", "Natalie Portman", "Michael B. Jordan", "Idris Elba", "Pedro Pascal") },
-  { id: "cars", title: "Dream cars", created: "2026-12-26", pics: shelf("cars") },
-  { id: "football", title: "Football's greatest", created: "2026-12-27", pics: shelf("football") },
-  { id: "food", title: "One food for life", created: "2026-12-27", pics: shelf("food") },
-  { id: "dogs", title: "Best dog", created: "2026-12-26", pics: shelf("dogs") },
-  { id: "cats", title: "Best cat", created: "2026-12-27", pics: shelf("cats") },
-  { id: "cute", title: "Cutest animal", created: "2026-12-27", pics: shelf("cute") },
-  { id: "wild", title: "Coolest animal", created: "2026-12-27", pics: shelf("wild") },
-  { id: "places", title: "Dream trip", created: "2026-12-27", pics: shelf("places") },
-].filter((s) => s.pics.length >= 10);
+const ours: { id: string; title: string; created: string; mix: GameId[]; pics: Credited[] }[] = [
+  { id: "women", title: "Ideal type: women", created: "2026-12-26", mix: ["fmk", "team", "last", "mini", "knockout"], pics: shelf("women") },
+  { id: "kpop", title: "K-pop queens", created: "2026-12-27", mix: ["last", "fmk", "team", "knockout"], pics: [...named("Jennie", "Lisa", "Jisoo"), ...shelf("kpop")] },
+  { id: "actresses", title: "Hollywood's leading ladies", created: "2026-12-27", mix: ["mini", "fmk", "king"], pics: named("Ana de Armas", "Sydney Sweeney", "Margot Robbie", "Jenna Ortega", "Scarlett Johansson", "Zendaya", "Gal Gadot", "Megan Fox", "Emma Watson", "Natalie Portman", "Monica Bellucci", "Anya Taylor-Joy", "Deepika Padukone") },
+  { id: "men", title: "Ideal type: men", created: "2026-12-26", mix: ["fmk", "rank", "team", "knockout"], pics: shelf("men") },
+  { id: "pop", title: "Pop stars", created: "2026-12-27", mix: ["rank", "fmk", "mini", "king"], pics: [...named("Dua Lipa", "Taylor Swift", "Billie Eilish", "Rihanna", "Jennie", "Harry Styles", "Lisa", "Zendaya", "Jisoo"), ...shelf("pop")] },
+  { id: "crush", title: "Celebrity crush", created: "2026-12-27", mix: ["last", "fmk", "team", "king"], pics: named("Zendaya", "Timothée Chalamet", "Margot Robbie", "Henry Cavill", "Jennie", "Pedro Pascal", "Sydney Sweeney", "Jacob Elordi", "Dua Lipa", "Michael B. Jordan", "Ana de Armas", "Harry Styles", "Jenna Ortega", "Ryan Gosling", "Taylor Swift", "Idris Elba", "Megan Fox", "Chris Hemsworth", "Lisa", "Keanu Reeves") },
+  { id: "heroes", title: "Hottest superhero", created: "2026-12-27", mix: ["team", "mini", "fmk", "knockout"], pics: named("Gal Gadot", "Henry Cavill", "Scarlett Johansson", "Chris Hemsworth", "Margot Robbie", "Jason Momoa", "Zendaya", "Robert Pattinson", "Natalie Portman", "Michael B. Jordan", "Idris Elba", "Pedro Pascal") },
+  { id: "cars", title: "Dream cars", created: "2026-12-26", mix: ["king", "mini", "team", "knockout"], pics: shelf("cars") },
+  { id: "football", title: "Football's greatest", created: "2026-12-27", mix: ["team", "last", "rank", "knockout"], pics: shelf("football") },
+  { id: "food", title: "One food for life", created: "2026-12-27", mix: ["last", "mini", "knockout"], pics: shelf("food") },
+  { id: "dogs", title: "Best dog", created: "2026-12-26", mix: ["last", "mini", "rank", "knockout"], pics: shelf("dogs") },
+  { id: "cats", title: "Best cat", created: "2026-12-27", mix: ["mini", "king", "knockout"], pics: shelf("cats") },
+  { id: "cute", title: "Cutest animal", created: "2026-12-27", mix: ["king", "team", "last", "knockout"], pics: shelf("cute") },
+  { id: "wild", title: "Coolest animal", created: "2026-12-27", mix: ["mini", "rank", "king"], pics: shelf("wild") },
+  { id: "places", title: "Dream trip", created: "2026-12-27", mix: ["rank", "last", "knockout"], pics: shelf("places") },
+];
+// The ones whose photos aren't there yet stay out.
+export const OURS = ours.filter((s) => s.pics.length >= 10);
 export const ourSet = (id: string): PhotoSet | null => {
   const s = OURS.find((x) => x.id === id);
-  return s ? { id: s.id, title: s.title, author: null, authorId: null, plays: 0, pics: s.pics } : null;
+  return s ? { id: s.id, title: s.title, mix: s.mix, author: null, authorId: null, plays: 0, pics: s.pics } : null;
 };
 export const toCard = ({ pics, ...rest }: PhotoSet, created: number): SetCard => {
   const { src, at, tiny, wide } = pics[0];

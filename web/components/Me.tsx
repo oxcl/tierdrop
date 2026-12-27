@@ -4,7 +4,7 @@ import { Link } from "@/lib/router";
 import type { Pic, SetCard } from "@/lib/types";
 import { Photo } from "./photo";
 
-type Data = { user: { id: string; name: string }; sets: SetCard[]; results: { id: string; game: string; set: string; top: Pic }[] };
+type Data = { user: { id: string; name: string }; sets: SetCard[]; results: { id: string; set: string; top: Pic }[] };
 
 export function Me() {
   const [d, setD] = useState<Data | null>(null);
@@ -33,7 +33,7 @@ export function Me() {
         {d.sets.map((s) => <span key={s.id}><Link href={`/set/${s.id}`}><Photo pic={{ ...s.cover, name: s.title }} /></Link><button className="x" aria-label={`Delete ${s.title}`} onClick={() => void remove(s)}>✕</button></span>)}
       </div>
       <h2>What you played</h2>
-      {d.results.length ? <div className="pile">{d.results.map((r) => <Link key={r.id} href={`/r/${r.id}`}><Photo pic={{ ...r.top, name: r.game }} /></Link>)}</div> : <p className="hint">Nothing yet. <Link href="/">See what's trending.</Link></p>}
+      {d.results.length ? <div className="pile">{d.results.map((r) => <Link key={r.id} href={`/r/${r.id}`}><Photo pic={{ ...r.top, name: r.set }} /></Link>)}</div> : <p className="hint">Nothing yet. <Link href="/">See what's trending.</Link></p>}
       <button className="link danger" onClick={() => void wipe()}>Delete all my data</button>
     </main>
   );

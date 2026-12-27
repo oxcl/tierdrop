@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { GAMES, type GameId } from "@/lib/games";
+import { MOST_ROUNDS, cleanMix, surprise } from "@/lib/mix";
 import { blobs, local, shrink, together } from "@/lib/own";
 import { useRouter } from "@/lib/router";
+import { play } from "@/lib/sound";
 import type { Pic, Shot } from "@/lib/types";
 import { Photo } from "./photo";
 
@@ -17,8 +20,13 @@ export function Create() {
   const [everyone, setEveryone] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chosen, setMix] = useState<GameId[]>([]);
+  /** Only what works with this many photos. */
+  const mix = cleanMix(chosen, pics.length);
+  // Starts with something good, so nobody has to choose. Four photos are enough for the first games.
+  useEffect(() => { if (pics.length >= 4 && !mix.length) setMix(surprise(pics.length)); }, [pics.length >= 4]);
   const router = useRouter();
-  useEffect(() => { if (local.set) { setPics(local.set.pics); setTitle(local.set.title === "My photos" ? "" : local.set.title); } }, []);
+  useEffect(() => { if (local.set) { setPics(local.set.pics); setMix(local.set.mix); setTitle(local.set.title === "My photos" ? "" : local.set.title); } }, []);
 
   const read = async (list: FileList | null): Promise<Pic[]> => {
     const files = [...(list ?? [])];
@@ -40,7 +48,7 @@ export function Create() {
     setPics(all.slice(0, MOST.items));
   };
   const change = (k: number, p: Pic) => setPics((old) => old.map((x, n) => (n === k ? p : x)));
-  const keep = () => { local.set = { id: "mine", title: title.trim() || "My photos", author: null, authorId: null, plays: 0, pics }; };
+  const keep = () => { local.set = { id: "mine", mix, title: title.trim() || "My photos", author: null, authorId: null, plays: 0, pics }; };
   const publish = async () => {
     if (!title.trim()) return setNote("Give it a name first.");
     keep();
@@ -53,7 +61,7 @@ export function Create() {
       const send = async (s: Shot) => { ids.set(s.src, (await api<{ id: string }>("/images", "POST", blobs.get(s.src))).id); setNote(`Sending ${ids.size} of ${shots.length}…`); };
       await send(queue.shift()!);
       await Promise.all(Array.from({ length: 3 }, async () => { for (let s = queue.shift(); s; s = queue.shift()) await send(s); }));
-      const { id } = await api<{ id: string }>("/sets", "POST", { title, public: everyone, items: pics.map((p) => ({ name: p.name, shots: shotsOf(p).map((s) => ({ id: ids.get(s.src), wide: !!s.wide })) })) });
+      const { id } = await api<{ id: string }>("/sets", "POST", { title, mix, public: everyone, items: pics.map((p) => ({ name: p.name, shots: shotsOf(p).map((s) => ({ id: ids.get(s.src), wide: !!s.wide })) })) });
       local.set = null;
       router.push(`/set/${id}`);
     } catch (e) { setNote((e as Error).message); setBusy(false); }
@@ -80,12 +88,20 @@ export function Create() {
         {pics.map((p, k) => <button key={p.src} onClick={() => setOpen(k)}><Photo pic={p} />{p.more && <i>{p.more.length + 1}</i>}</button>)}
       </div>
       {!!pics.length && <>
-        <button className="a-btn" disabled={short || busy} onClick={() => { keep(); router.push("/set/mine"); }}>{short ? `${4 - pics.length} more to go` : "Play now"}</button>
-        <p className="hint">Playing keeps them on this device.</p>
+        {!short && <>
+          <div className="c-head"><h2>Pick the games</h2><button className="a-btn quiet" onClick={() => { play("roll"); setMix(surprise(pics.length)); }}>Surprise me</button></div>
+          <p className="hint">Everyone plays them in this order. The last one decides the winner.</p>
+          <div className="c-mix">{GAMES.map((g) => {
+            const [at, few] = [mix.indexOf(g.id), pics.length < g.min];
+            return <button key={g.id} aria-pressed={at >= 0} disabled={few || (at < 0 && mix.length >= MOST_ROUNDS)} onClick={() => { play("tap"); setMix(at < 0 ? [...mix, g.id] : mix.filter((x) => x !== g.id)); }}><i>{at < 0 ? "" : at + 1}</i><b>{g.name}</b><small>{few ? `Needs ${g.min} photos` : g.line}</small></button>;
+          })}</div>
+        </>}
+        <button className="a-btn" disabled={short || busy || !mix.length} onClick={() => { keep(); router.push("/set/mine"); }}>{short ? `${4 - pics.length} more to go` : mix.length ? "Try it" : "Pick at least one game"}</button>
+        <p className="hint">Until you get a link they stay on this device.</p>
         <h2>Send it to friends</h2>
         <input aria-label="Name of your set" placeholder="What's it called?" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
         <label className="check"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /><span>Show it to everyone on the home page<small>Otherwise only people with the link can open it</small></span></label>
-        <button className="a-btn quiet" disabled={short || busy} onClick={() => void publish()}>{busy ? note || "One moment…" : "Get a link"}</button>
+        <button className="a-btn quiet" disabled={short || busy || !mix.length} onClick={() => void publish()}>{busy ? note || "One moment…" : "Get a link"}</button>
       </>}
       <p className="note" role="status">{note}</p>
     </main>

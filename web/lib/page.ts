@@ -5,7 +5,7 @@ import type { PhotoSet, SetCard } from "./types.ts";
 export type View =
   | { kind: "home"; cards: SetCard[] }
   /** Without a set it's the one made in this browser. */
-  | { kind: "set"; set: PhotoSet | null; game?: string; vs?: Shared }
+  | { kind: "set"; set: PhotoSet | null; /** Straight into the first round. */ play?: boolean; vs?: Shared }
   | { kind: "result"; result: Shared }
   | { kind: "tug"; code: string }
   | { kind: "create" } | { kind: "me" } | { kind: "privacy" } | { kind: "terms" } | { kind: "gone" };

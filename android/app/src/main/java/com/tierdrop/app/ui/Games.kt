@@ -318,8 +318,9 @@ private fun Rank(d: Deal) = Table {
         val z = LocalDensity.current.density
         val (w, h) = constraints.maxWidth.toFloat() to constraints.maxHeight.toFloat()
         val (gap, top, foot) = Triple(6 * z, 36 * z, 60 * z)
-        val cell = Size((w - 4 * gap) / 5, h * .15f)
-        val places = List(ten.size) { k -> Rect(Offset(k % 5 * (cell.width + gap), h - foot - (2 - k / 5) * (cell.height + gap)), cell) }
+        val rows = (ten.size + 4) / 5
+        val cell = Size((w - 4 * gap) / 5, h * if (rows > 1) .15f else .18f)
+        val places = List(ten.size) { k -> Rect(Offset(k % 5 * (cell.width + gap), h - foot - (rows - k / 5) * (cell.height + gap)), cell) }
         val hero = Rect(0f, top, w, places[0].top - gap)
         val ghost = Size(110 * z, 140 * z)
         val show = held ?: put[0]!!
@@ -457,7 +458,7 @@ private fun Fmk(d: Deal) = Table {
                 if (f >= 0) key(f) { Box(Modifier.align(Alignment.BottomEnd).padding(14.dp, 12.dp).pops(from = 2.2f, ms = 280).graphicsLayer { rotationZ = -5f }.clip(RoundedCornerShape(12.dp)).background(C.fates[f]).padding(18.dp, 5.dp)) { Words(FATES[f], size = 28, color = if (f == 1) C.ink else Color.White) } }
             }
         }
-        Btn(if (!done) "${all.size + 1} of $rounds" else if (all.size + 1 < rounds) "Next three" else "See them all", Modifier.padding(12.dp, 6.dp, 12.dp, 0.dp).fillMaxWidth(), enabled = done) {
+        Btn(if (!done) "${all.size + 1} of $rounds" else if (all.size + 1 < rounds) "Next three" else "Done", Modifier.padding(12.dp, 6.dp, 12.dp, 0.dp).fillMaxWidth(), enabled = done) {
             val next = all + listOf(who.map { it!! })
             if (next.size < rounds) { d.sounds.play("swoosh"); who = listOf(null, null, null); all = next }
             else d.end(next.flatMapIndexed { r, w -> w.mapIndexed { fate, k -> d.pics[r * 3 + k] to fate } }, d.pics)
@@ -532,8 +533,9 @@ private fun Last(d: Deal) {
     Table {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(5.dp)) {
             Ask(if (over) "And then there was one" else if (left == 2) "One has to go" else "Who leaves?", if (out.isEmpty()) "Tap someone to send them home" else "Tap a number to bring them back", Modifier.padding(bottom = 6.dp))
-            for (r in 0..2) Row(Modifier.weight(1f).zIndex(if (out.lastOrNull()?.div(3) == r) 2f else if (out.any { it / 3 == r }) 1f else 0f), Arrangement.spacedBy(5.dp)) {
+            for (r in 0..nine.lastIndex / 3) Row(Modifier.weight(1f).zIndex(if (out.lastOrNull()?.div(3) == r) 2f else if (out.any { it / 3 == r }) 1f else 0f), Arrangement.spacedBy(5.dp)) {
                 for (k in r * 3 until r * 3 + 3) {
+                    if (k > nine.lastIndex) { Box(Modifier.weight(1f)); continue }
                     val gone = out.indexOf(k)
                     val p = nine[k]
                     val fall by animateFloatAsState(if (gone >= 0) 1f else 0f, if (gone >= 0) tween(600, easing = Fall) else tween(380, easing = Out), label = "fall")

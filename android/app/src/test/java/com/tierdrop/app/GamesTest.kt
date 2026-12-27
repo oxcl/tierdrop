@@ -26,4 +26,32 @@ class GamesTest {
         assertEquals(listOf("3", "0"), all[0].shots.map { it.src })
         assertEquals(2, all.last().shots.size)
     }
+
+    @Test fun dealsNewFacesAndThenTheFavourites() {
+        val first = nextDeal(Game.Fmk, 20, emptyList(), 3)
+        val one = Round("fmk", first, first.mapIndexed { at, k -> listOf(k, at % 3) })
+        val second = nextDeal(Game.Mini, 20, listOf(one), 3)
+        assertEquals(emptySet<Int>(), first.toSet() intersect second.toSet())
+        val two = Round("mini", second, second.mapIndexed { at, k -> listOf(k, if (at < 4) 0 else 4) })
+        val last = nextDeal(Game.Knockout, 20, listOf(one, two), 3)
+        assertEquals(8, last.size)
+        assertEquals(true, last.containsAll(second.take(4)))
+        assertEquals(false, last.any { it in first.filterIndexed { at, _ -> at % 3 == 2 } })
+        assertEquals(100, together(listOf(one, two), listOf(one, two)))
+        assertEquals(second[0], best(listOf(two)))
+    }
+
+    @Test fun playsWhatTheMakerChose() {
+        fun set(n: Int, vararg mix: String) = PhotoSet("x", "X", pics = List(n) { Pic("$it", "$it") }, mix = mix.toList())
+        assertEquals(listOf(Game.King, Game.Mini), set(6, "king", "team", "from the future", "mini", "king").games)
+        assertEquals(listOf(Game.Fmk, Game.Knockout), set(4).games)
+        val go = Go(set(8, "last", "king"))
+        assertEquals(Game.Last, go.game)
+        go.ended(listOf(go.pics[0] to 1), go.pics)
+        assertEquals("not before it has started", 0, go.rounds.size)
+        go.ready = true
+        go.ended(listOf(go.pics[0] to 1), go.pics)
+        assertEquals(listOf(Game.King, false, false), listOf(go.game, go.ready, go.over))
+        for (n in listOf(4, 5, 9, 10, 64)) assertEquals(true, surprise(n).let { it.last().crowns && it.all { g -> g.min <= n } && it.size > 1 })
+    }
 }

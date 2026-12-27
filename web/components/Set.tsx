@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { party } from "@/lib/fx";
-import { GAMES, type GameId, type Outcome, type Shared, gameOf } from "@/lib/games";
+import { type Shared, gameOf } from "@/lib/games";
+import { type Round, best, nextDeal } from "@/lib/mix";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
 import { Link, useRouter, useSite } from "@/lib/router";
@@ -9,16 +10,14 @@ import { buzz, play, wake } from "@/lib/sound";
 import { OURS, type PhotoSet, type Pic, ourSet, toCard } from "@/lib/types";
 import { Ad } from "./Ad";
 import { Card, times } from "./Card";
-import { Ending, Share } from "./Ending";
-import { PLAY, shuffle } from "./games";
+import { Finale, Share } from "./Ending";
+import { PLAY } from "./games";
 import { Photo, warm } from "./photo";
 import { Safety } from "./Safety";
 import { newCode } from "./Tug";
 
-type Round = { key: number; game: GameId; pics: Pic[]; vs?: Shared };
-
-/** One set, and everything you can play with it. */
-export function SetPage({ set: given, game, vs }: Extract<View, { kind: "set" }>) {
+/** One set. What it's played with is up to whoever made it, so all there is to do here is play. */
+export function SetPage({ set: given, play: now, vs }: Extract<View, { kind: "set" }>) {
   const router = useRouter();
   const [set, setSet] = useState(given);
   useEffect(() => {
@@ -26,99 +25,118 @@ export function SetPage({ set: given, game, vs }: Extract<View, { kind: "set" }>
     // A reload forgets what was made here.
     if (local.set) setSet(local.set); else router.replace("/create");
   }, []);
-  return set ? <Open set={set} game={game} vs={vs} /> : <main className="arc-menu" />;
+  return set ? <Open set={set} now={now} vs={vs} /> : <main className="arc-menu" />;
 }
 
-function Open({ set, game, vs }: { set: PhotoSet; game?: string; vs?: Shared }) {
-  const [round, setRound] = useState<Round | null>(null);
+function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
+  /** Counts up for every time it's played. 0 is this page. */
+  const [game, setGame] = useState(now ? 1 : 0);
   const [note, setNote] = useState("");
   const { origin } = useSite();
   const router = useRouter();
   /** Whether going back leads to this page, or away from here. */
   const pushed = useRef(false);
-  // Starts loading well before the first game.
+  // Starts loading well before the first round.
   useEffect(() => warm(set.pics), []);
   const mine = set.id === "mine";
-  const deal = (g: GameId, other?: Shared) => setRound((old) => ({ key: (old?.key ?? 0) + 1, game: g, pics: other ? other.deal.map((k) => set.pics[k]) : shuffle(set.pics), vs: other }));
-  // A link can lead straight into a game. Dealing is random, so it only happens in the browser.
-  useEffect(() => { if (game) deal(game as GameId, vs); }, []);
-  const start = (g: GameId) => {
-    wake(); play("swoosh"); scrollTo(0, 0); deal(g);
-    if (!pushed.current) { pushed.current = true; history.pushState(null, "", mine ? "/set/mine" : `/set/${set.id}/${g}`); }
+  const start = () => {
+    wake(); play("swoosh"); scrollTo(0, 0); setGame((k) => k + 1);
+    if (!pushed.current && !now) { pushed.current = true; history.pushState(null, "", mine ? "/set/mine" : `/set/${set.id}/play`); }
   };
-  if (round || game) return round
-    ? <Play key={round.key} game={round.game} pics={round.pics} vs={round.vs} set={set} again={() => { play("swoosh"); deal(round.game); }} leave={() => (pushed.current ? history.back() : router.push(`/set/${set.id}`))} />
-    : <main className="arc" />;
+  if (game) return <Mix key={game} set={set} vs={vs} again={start} leave={() => (pushed.current ? history.back() : router.push(`/set/${set.id}`))} />;
 
   const share = async () => {
     const url = `${origin}/set/${set.id}`;
     if (navigator.share) return void navigator.share({ title: set.title, text: `${set.title}: who's your number one?`, url }).catch(() => {});
     await navigator.clipboard.writeText(url).then(() => setNote("Link copied"), () => prompt("Copy this link", url));
   };
+  const n = set.mix.length;
   const facts = [set.author && `by ${set.author === "Guest" ? "someone" : set.author}`, mine ? "Only on this device" : `${set.pics.length} in it`, set.plays > 0 && times(set.plays)];
   return (
     <main className="arc-menu">
-      <div className="s-head">
-        <div><h1>{set.title}</h1><p>{facts.filter(Boolean).join(" · ")}</p></div>
-        {mine ? <Link className="a-btn quiet" href="/create">Get a link</Link> : <button className="a-btn quiet" onClick={() => void share()}>Share</button>}
+      <button className="s-hero" onClick={start} aria-label="Play">
+        <span className="h-pair">{[0, 1, 2].map((k) => <Photo key={k} pic={{ ...set.pics[k], name: "" }} />)}</span>
+        <span className="s-what"><strong>{set.title}</strong><small>{facts.filter(Boolean).join(" · ")}</small><b className="a-btn">Play</b><small>{n === 1 ? gameOf(set.mix[0])!.name : `${n} rounds, a different game every time`}</small></span>
+      </button>
+      <div className="row">
+        {!mine && <button className="a-btn quiet" onClick={() => { wake(); play("swoosh"); router.push(`/t/${newCode()}?set=${set.id}`); }}>Play live</button>}
+        {mine ? <Link className="a-btn quiet" href="/create">Edit or get a link</Link> : <button className="a-btn quiet" onClick={() => void share()}>Share</button>}
       </div>
       <p className="hint" role="status">{note}</p>
+      <h2>Who's in it</h2>
       <div className="s-faces">
         {set.top && <Photo pic={{ ...set.top, more: undefined }} className="first"><i>#1 · {set.top.share}%</i></Photo>}
         {set.pics.filter((p) => p.src !== set.top?.src).map((p) => <Photo key={p.src} pic={p} later />)}
       </div>
-      <h2>How do you want to play?</h2>
-      <div className="a-games">
-        {GAMES.map((g, k) => {
-          const short = set.pics.length < g.min;
-          return <button key={g.id} disabled={short} onClick={() => start(g.id)}><Photo pic={{ ...set.pics[(k * 2 + 1) % set.pics.length], name: "" }} /><span><b>{g.name}</b><small>{short ? `Needs ${g.min} photos` : g.line}</small></span></button>;
-        })}
-        {!mine && <button onClick={() => { wake(); play("swoosh"); router.push(`/t/${newCode()}?set=${set.id}`); }}><Photo pic={{ ...set.pics[15 % set.pics.length], name: "" }} /><i>Live</i><span><b>Tug of war</b><small>Every phone's a pair of hands. Tap like mad.</small></span></button>}
-      </div>
       <Ad />
       <h2>More to play</h2>
-      <div className="h-row">{OURS.filter((s) => s.id !== set.id).slice(0, 8).map((s) => <Card key={s.id} set={toCard(ourSet(s.id)!, 0)} />)}</div>
+      <div className="h-row">{OURS.filter((s) => s.id !== set.id).slice(0, 8).map((s) => <Card key={s.id} set={toCard(ourSet(s.id)!, 0)} turn={1} />)}</div>
       {set.authorId && <Safety key={set.id} setId={set.id} authorId={set.authorId} author={set.author!} />}
       {ourSet(set.id) && <details><summary>Photo credits</summary><ul>{OURS.find((s) => s.id === set.id)!.pics.flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...x, name: p.name }))).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
     </main>
   );
 }
 
-function Play({ game, pics, vs, set, again, leave }: Omit<Round, "key"> & { set: PhotoSet; again: () => void; leave: () => void }) {
-  const [over, setOver] = useState<{ outcome: Outcome; deal: number[] } | null>(null);
+/** Says what's next, for as long as it takes to read. A tap skips it. */
+function Next({ at, of, name, line, pic, go }: { at: number; of: number; name: string; line: string; pic?: Pic; go: () => void }) {
+  useEffect(() => { const t = setTimeout(go, at ? 1900 : 1500); return () => clearTimeout(t); }, []);
+  return (
+    <button className="m-next" onClick={go}>
+      {pic && <Photo pic={{ ...pic, name: "", more: undefined }} />}
+      <span><small>{of === 1 ? "" : at === of - 1 ? "Last round" : `Round ${at + 1} of ${of}`}</small><strong>{name}</strong><em>{at && at === of - 1 ? "Your favourites. One winner." : line}</em></span>
+    </button>
+  );
+}
+
+/** Plays a set from the first round to the last. `vs` is somebody else's go at it, and then the rounds are dealt the same. */
+function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () => void; leave: () => void }) {
+  const mix = vs ? vs.rounds.map((r) => r.game) : set.mix;
+  const [rounds, setRounds] = useState<Round[]>([]);
+  /** Who's up. Dealing is random, so it only happens in the browser. */
+  const [deal, setDeal] = useState<number[] | null>(null);
+  const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState<Shared | null>(null);
   const [failed, setFailed] = useState(false);
-  const Game = PLAY[game];
-  const save = async (o: { outcome: Outcome; deal: number[] }) => {
+  const at = rounds.length;
+  const over = at === mix.length;
+  const deals = (before: Round[]) => vs ? vs.rounds[before.length].deal : nextDeal(mix[before.length], set.pics.length, before, mix.length);
+  useEffect(() => { setDeal(deals([])); }, []);
+  const save = async (all: Round[]) => {
     setFailed(false);
-    await api<Shared>("/results", "POST", { set: set.id, game, ...o }).then(setSaved, () => setFailed(true));
+    await api<Shared>("/results", "POST", { set: set.id, rounds: all }).then(setSaved, () => setFailed(true));
   };
+  const g = gameOf(mix[Math.min(at, mix.length - 1)])!;
+  const Game = PLAY[g.id];
   return (
     <main className="arc" onPointerDown={wake}>
-      <header><button aria-label="Leave" onClick={leave}>✕</button><b>{gameOf(game)!.name}</b></header>
-      {!over ? <Game pics={pics} fixed={!!vs} end={(rows, dealt = pics) => {
-        const at = new Map(set.pics.map((p, k) => [p.src, k]));
-        const o = { outcome: rows.map(([p, v]): [number, number] => [at.get(p.src)!, v]), deal: dealt.map((p) => at.get(p.src)!) };
-        setOver(o); party(); buzz([30, 50, 30, 50, 90]);
-        if (set.id !== "mine") void save(o);
-      }} /> : <>
-        <Ending game={game} set={set} outcome={over.outcome} crowd={saved?.crowd} vs={vs} />
+      <header><button aria-label="Leave" onClick={leave}>✕</button><b>{!over && ready ? g.name : ""}</b></header>
+      {!over && mix.length > 1 && <div className="m-steps" aria-hidden="true">{mix.map((_, k) => <i key={k} className={k < at ? "done" : k === at ? "on" : ""} />)}</div>}
+      {over ? <>
+        <Finale set={set} rounds={saved?.rounds ?? rounds} top={best(rounds)} share={saved?.share} vs={vs} />
         <footer>
-          {saved ? <Share result={saved} /> : set.id === "mine" ? <Link className="a-btn" href="/create">Get a link</Link> : <button className="a-btn" disabled={!failed} onClick={() => void save(over)}>{failed ? "Not saved. Try again" : "Share"}</button>}
-          <button className="a-btn quiet" onClick={again}>Again</button><button className="a-btn quiet" onClick={leave}>Other games</button>
+          {saved ? <Share result={saved} /> : set.id === "mine" ? <Link className="a-btn" href="/create">Get a link</Link> : <button className="a-btn" disabled={!failed} onClick={() => void save(rounds)}>{failed ? "Not saved. Try again" : "Share"}</button>}
+          <button className="a-btn quiet" onClick={again}>Again</button><Link className="a-btn quiet" href="/">More</Link>
         </footer>
-      </>}
+      </> : !ready || !deal ? <Next key={at} at={at} of={mix.length} name={g.name} line={g.line} pic={at ? set.pics[best(rounds)] : set.pics[deal?.[0] ?? 0]} go={() => { play("swoosh"); setReady(true); }} />
+        : <Game key={at} pics={deal.map((k) => set.pics[k])} fixed={!!vs} end={(rows, dealt) => {
+          const place = new Map(set.pics.map((p, k) => [p.src, k]));
+          const all: Round[] = [...rounds, { game: g.id, deal: dealt?.map((p) => place.get(p.src)!) ?? deal, outcome: rows.map(([p, v]): [number, number] => [place.get(p.src)!, v]) }];
+          setRounds(all);
+          if (all.length < mix.length) { setDeal(deals(all)); setReady(false); return; }
+          party(); buzz([30, 50, 30, 50, 90]);
+          if (set.id !== "mine") void save(all);
+        }} />}
     </main>
   );
 }
 
-/** A finished game someone sent around. */
+/** A finished mix someone sent around. */
 export function ResultPage({ result: r }: { result: Shared }) {
   return (
     <main className="arc">
-      <header><Link href="/" aria-label="Home">✕</Link><b>{gameOf(r.game)!.name}: {r.set.title}</b></header>
-      <Ending game={r.game} set={r.set} outcome={r.outcome} crowd={r.crowd} name={r.name} />
-      <footer><Link className="a-btn" href={`/set/${r.set.id}/${r.game}?vs=${r.id}`}>My turn</Link><Link className="a-btn quiet" href={`/set/${r.set.id}`}>Other games</Link></footer>
+      <header><Link href="/" aria-label="Home">✕</Link></header>
+      <Finale set={r.set} rounds={r.rounds} top={r.best} share={r.share} name={r.name} />
+      <footer><Link className="a-btn" href={`/set/${r.set.id}/play?vs=${r.id}`}>My turn</Link><Link className="a-btn quiet" href="/">More</Link></footer>
     </main>
   );
 }

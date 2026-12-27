@@ -8,10 +8,10 @@ export const TIERS = [["S", "#ff5a5f"], ["A", "#ff9a3d"], ["B", "#ffc53d"], ["C"
 export const GAMES: { id: GameId; name: string; line: string; min: number; /** The second number of an outcome. */ means: "place" | "fate" | "price" | "tier" | "streak" }[] = [
   { id: "knockout", name: "Knockout", line: "Two in, one stays. Down to a winner.", min: 4, means: "place" },
   { id: "fmk", name: "Fuck, Marry, Kill", line: "Three at a time. No skipping.", min: 3, means: "fate" },
-  { id: "team", name: "$15 team", line: "Fifteen dollars. Three stars, or a crowd?", min: 10, means: "price" },
-  { id: "last", name: "Last one standing", line: "Nine in the room. Send one home at a time.", min: 9, means: "place" },
-  { id: "rank", name: "Rank them", line: "One by one. Move them as often as you like.", min: 10, means: "place" },
-  { id: "mini", name: "Mini tier list", line: "S to D, the classic. Only quicker.", min: 5, means: "tier" },
+  { id: "team", name: "$15 team", line: "Fifteen dollars. Big names, or a crowd?", min: 10, means: "price" },
+  { id: "last", name: "Last one standing", line: "Send them home, one at a time.", min: 5, means: "place" },
+  { id: "rank", name: "Rank them", line: "Best to worst. Move them as often as you like.", min: 5, means: "place" },
+  { id: "mini", name: "Mini tier list", line: "S to D. Defend your choices.", min: 5, means: "tier" },
   { id: "king", name: "King of the hill", line: "The winner stays. How long can they last?", min: 4, means: "streak" },
 ];
 export const gameOf = (id: string) => GAMES.find((g) => g.id === id);
@@ -54,12 +54,11 @@ export function alike(game: GameId, a: Outcome, b: Outcome): number {
   return all ? Math.round((100 * same) / all) : 100;
 }
 
-/** A finished game, ready to show to anyone. */
+/** A finished mix, ready to show to anyone. The deals are in it, so a friend can play the very same rounds. */
 export type Shared = {
-  id: string; game: GameId; name: string; userId: string; set: import("./types.ts").PhotoSet;
-  /** Who was dealt, in order, so a friend can play the very same game. */
-  deal: number[];
-  outcome: Outcome;
-  /** For each part of the outcome: how many percent of people had it the same way. Null while too few have played. */
-  crowd: (number | null)[];
+  id: string; name: string; userId: string; set: import("./types.ts").PhotoSet;
+  /** `crowd`: for each part of the outcome, how many percent of people had it the same way. Null while too few have played. */
+  rounds: (import("./mix.ts").Round & { crowd: (number | null)[] })[];
+  /** Who came out on top, and how many percent of people ended up with the same one. */
+  best: number; share: number | null;
 };

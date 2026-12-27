@@ -15,13 +15,12 @@ const val MINE = "mine"
 
 sealed interface Screen {
     data object Home : Screen
-    /** One set and everything to play with it. */
+    /** One set, before playing it. */
     data class Open(val set: PhotoSet) : Screen { override fun toString() = "Open ${set.id}" }
     data object Create : Screen
     data object You : Screen
     data object Credits : Screen
-    /** [deal] and [vs] are there when a friend's game is played again. [key] makes a new game out of the same choice. */
-    data class Play(val set: PhotoSet, val game: Game, val pics: List<Pic>, val vs: Shared? = null, val key: Int = 0) : Screen { override fun toString() = "Play ${set.id} $game $key" }
+    data class Play(val go: Go) : Screen { override fun toString() = "Play ${go.id}" }
     data class Result(val id: String) : Screen
     data class Tug(val code: String, val set: String) : Screen
 }
@@ -61,13 +60,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens a set, with the front page behind it. */
     fun show(id: String) = viewModelScope.launch { note = null; try { find(id)?.let { home(); open(Screen.Open(it)) } } catch (e: Exception) { home(); note = e.say() } }
-    /** From a finished game to the set it was about. */
+    /** From a finished tug of war to the set it was about. */
     fun games(set: PhotoSet) {
         if ((stack.getOrNull(stack.lastIndex - 1) as? Screen.Open)?.set?.id == set.id) back() else { home(); open(Screen.Open(set)) }
     }
 
-    fun play(s: PhotoSet, game: Game, vs: Shared? = null) = open(Screen.Play(s, game, vs?.deal?.map { s.pics[it] } ?: s.pics.shuffled(), vs))
-    fun again(p: Screen.Play) = replace(p.copy(pics = p.vs?.deal?.map { d -> p.set.pics[d] } ?: p.set.pics.shuffled(), key = p.key + 1))
+    fun play(s: PhotoSet, vs: Shared? = null) = open(Screen.Play(Go(s, vs)))
+    fun again(g: Go) = replace(Screen.Play(Go(g.set, g.vs)))
 
     fun tug(set: String) = open(Screen.Tug(String(CharArray(5) { "BCDFGHJKLMNPQRSTVWXZ".random() }), set))
 
@@ -84,7 +83,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         load()
     }
 
-    /** Opens a link from the website: /set/<id>, /set/<id>/<game>?vs=<result>, /r/<result> or /t/<code>. */
+    /** Opens a link from the website: /set/<id>, /set/<id>/play?vs=<result>, /r/<result> or /t/<code>. */
     fun link(uri: Uri) {
         val (kind, id) = uri.pathSegments.takeIf { it.size >= 2 } ?: return
         when (kind) {
@@ -94,9 +93,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 show(id).join()
                 try {
                     val s = (stack.last() as? Screen.Open)?.set?.takeIf { it.id == id } ?: return@launch
-                    val game = Game.of(uri.pathSegments.getOrNull(2)) ?: return@launch
-                    val vs = uri.getQueryParameter("vs")?.let { v -> runCatching { api.result(v) }.getOrNull() }?.takeIf { it.set.id == s.id && it.game == game.id }
-                    if (s.pics.size >= game.min) play(s, game, vs)
+                    if (uri.pathSegments.getOrNull(2) != "play") return@launch
+                    val vs = uri.getQueryParameter("vs")?.let { v -> runCatching { api.result(v) }.getOrNull() }?.takeIf { it.set.id == s.id }
+                    play(vs?.set ?: s, vs)
                 } catch (e: Exception) { note = e.say() }
             }
         }

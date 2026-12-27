@@ -5,7 +5,6 @@ import { app as api, ipOf, viewer } from "./api.ts";
 import { resultCard, setCard } from "./card.tsx";
 import { cache } from "./db.ts";
 import { qr } from "./qr.ts";
-import { gameOf } from "../lib/games.ts";
 import { throttle } from "./limit.ts";
 import { Oops, feed, getResult, getSet, withNumbers } from "./store.ts";
 import { Hono, type Context } from "hono";
@@ -20,29 +19,25 @@ const GONE: Found = { view: { kind: "gone" }, title: "Not found", noindex: true,
 const DESCRIPTION = "Ideal types, K-pop, cars, food and whatever people come up with. Pick your number one, then see who disagrees.";
 
 /** What a finished game says about itself in a chat. */
-const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) => {
-  const [who, top] = [r.name === "Guest" ? "Someone" : r.name, r.set.pics[r.outcome[0][0]].name || "this one"];
-  return r.game === "fmk" ? `${who} played Fuck, Marry, Kill` : r.game === "team" ? `${who}'s $15 team` : r.game === "mini" ? `${who}'s tier list` : `${who} picked ${top}`;
-};
+const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) =>
+  `${r.name === "Guest" ? "Someone" : r.name}'s number one: ${r.set.pics[r.best].name || r.set.title}`;
 
 const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
   [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)) } })],
   // What someone made on their own device. Only their browser knows what's in it.
   [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null }, title: "My photos", noindex: true })],
-  [/^\/set\/(\w+)(?:\/(\w+))?$/, async (c, id, query, game) => {
-    const me = await viewer(c);
+  [/^\/set\/(\w+)(\/play)?$/, async (c, id, query, play) => {
     const vs = query.get("vs");
-    const [set, other] = await Promise.all([getSet(id, me), vs ? getResult(vs) : null]);
-    const g = gameOf(game);
-    if (!set || (game && !g)) return GONE;
+    const [set, other] = await Promise.all([getSet(id, await viewer(c)), vs ? getResult(vs) : null]);
+    if (!set) return GONE;
     return {
-      view: { kind: "set", set: await withNumbers(set), game: g?.id, vs: other && other.set.id === set.id && other.game === game ? other : undefined },
-      title: g ? `${g.name}: ${set.title}` : set.title, description: g?.line, image: `/set/${id}/card`, noindex: !!g || !!set.authorId,
+      view: { kind: "set", set: await withNumbers(set), play: !!play, vs: other && other.set.id === set.id ? other : undefined },
+      title: set.title, description: `${set.pics.length} to pick from. Who's your number one?`, image: `/set/${id}/card`, noindex: !!play || !!set.authorId,
     };
   }],
   [/^\/r\/(\w+)$/, async (_, id) => {
     const r = await getResult(id);
-    return r ? { view: { kind: "result", result: r }, title: boast(r), description: `${gameOf(r.game)!.name}: ${r.set.title}. Play the same one and compare.`, image: `/r/${r.id}/card?c=og`, noindex: true } : GONE;
+    return r ? { view: { kind: "result", result: r }, title: boast(r), description: `${r.set.title}. Play the same rounds and compare.`, image: `/r/${r.id}/card?c=og`, noindex: true } : GONE;
   }],
   [/^\/t\/([A-Z]{5})$/, async (_, code) => ({ view: { kind: "tug", code }, title: "Tug of war", description: "Grab the rope. Whoever taps faster wins.", noindex: true })],
   [/^\/create$/, async () => ({ view: { kind: "create" }, title: "Your own photos" })],

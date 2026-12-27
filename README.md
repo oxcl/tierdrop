@@ -1,6 +1,6 @@
 # Tierdrop
 
-Open a set, like dream cars or your ideal type, and pick how to play it: Knockout, Fuck Marry Kill, $15 team, last one standing, rank them, a mini tier list, king of the hill, and tug of war with everyone on their own phone. Full photos, several per person, or your own. Every finished game is a link and a picture to send around, and friends can play the very same one and compare.
+Open a list, like dream cars or your ideal type, and hit Play. Every round is another game: Knockout, Fuck Marry Kill, $15 team, last one standing, rank them, a mini tier list or king of the hill. Whoever made the list chose which ones, and the last round is between your favourites. Or play tug of war with it, live, everyone on their own phone. Full photos, several per person, or your own. Every finished mix is a link and a picture to send around, and friends can play the very same rounds and compare.
 
 - `web/`: website and API: one Cloudflare Worker, with React in the browser and no framework. The Android app uses the same API.
 - `android/`: native app (Kotlin, Jetpack Compose).
@@ -39,12 +39,14 @@ Pages are drawn once by the Worker, so they show up fast and link previews work.
 | The games themselves | `web/components/games.tsx` |
 | Names, and what a result looks like for each one | `web/lib/games.ts` |
 | Front page: trending, popular, new, who's winning | `web/components/Home.tsx`, numbers from `feed` in `web/worker/store.ts` |
+| A mix: how many each round gets, who's dealt, who wins overall | `web/lib/mix.ts`, in the app `Mix.kt` |
+| Our sets and the games they're played with | `OURS` in `web/lib/types.ts` |
 | One set, and playing it | `web/components/Set.tsx` |
 | The last screen | `web/components/Ending.tsx`, as a picture in `web/worker/card.tsx` |
 
 A game gets photos and ends with a list of `[photo, number]`. The number is a place, a tier, a price, a streak or a fate. To add a game, describe it in `lib/games.ts` and add it to `PLAY` in `components/games.tsx`. Saving, sharing, comparing and percentages then work by themselves.
 
-Only a person's first go at a game with a set counts for the percentages, and they show up once 3 people have played.
+Only a person's first go at a set counts for the percentages, and they show up once 3 people have played.
 
 ## Photos
 

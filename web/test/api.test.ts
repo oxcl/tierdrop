@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { alike, fits } from "../lib/games";
+import { GAMES, alike, fits } from "../lib/games";
+import { type Round, best, cleanMix, nextDeal, sizeOf, surprise, together } from "../lib/mix";
 import { call, person, setUp } from "./call";
 
 const ADMIN = env.ADMIN_TOKEN;
@@ -19,10 +20,12 @@ const jpeg = (w: number, h: number) => { const b = new Uint8Array(64); b.set([0x
 const send = (token: string, b: Uint8Array) => call("POST", "/images", token, b, { "content-type": "image/jpeg" });
 async function draft(token: string, over = {}) {
   const ids = await Promise.all([1, 2, 3, 4, 5].map(async () => (await send(token, jpeg(900, 1200))).body.id as string));
-  return { title: "Test set", public: true, items: ["A", "B", "C", ""].map((name, k) => ({ name, shots: k ? [{ id: ids[k] }] : [{ id: ids[0], wide: true }, { id: ids[4] }] })), ...over };
+  return { title: "Test set", public: true, mix: ["fmk", "knockout"], items: ["A", "B", "C", ""].map((name, k) => ({ name, shots: k ? [{ id: ids[k] }] : [{ id: ids[0], wide: true }, { id: ids[4] }] })), ...over };
 }
 const make = async (token: string, over = {}) => (await call("POST", "/sets", token, await draft(token, over))).body.id as string;
 const DEAL = [2, 0, 1, 3];
+/** A mix of one game, which is enough for most tests. */
+const one = (set: string, game: string, deal: number[], outcome: number[][]) => ({ set, rounds: [{ game, deal, outcome }] });
 
 describe("api", () => {
   it("keeps the browser token out of the response body", async () => {
@@ -64,22 +67,39 @@ describe("api", () => {
   });
   it("counts everyone's first go, and says how many agree", async () => {
     const id = await make((await person()).token);
-    const go = async (token: string, first: number) => (await call("POST", "/results", token, { set: id, game: "knockout", deal: DEAL, outcome: [[first, 1], [(first + 1) % 4, 2]] })).body;
+    const go = async (token: string, first: number) => (await call("POST", "/results", token, one(id, "knockout", DEAL, [[first, 1], [(first + 1) % 4, 2]]))).body;
     const [a, b, c] = [await person(), await person(), await person()];
-    expect((await go(a.token, 0)).crowd).toEqual([null, null]);
+    expect((await go(a.token, 0)).rounds[0].crowd).toEqual([null, null]);
     // Trying again doesn't count.
-    for (let k = 0; k < 4; k++) expect((await go(a.token, 1)).crowd[0]).toBeNull();
+    for (let k = 0; k < 4; k++) expect((await go(a.token, 1)).share).toBeNull();
     await go(b.token, 0);
-    expect((await go(c.token, 1)).crowd).toEqual([33, null]);
-    expect((await go(a.token, 0)).crowd).toEqual([67, null]);
+    expect(await go(c.token, 1)).toMatchObject({ best: 1, share: 33, rounds: [{ crowd: [33, null] }] });
+    expect((await go(a.token, 0)).rounds[0].crowd).toEqual([67, null]);
     expect((await call("GET", `/sets/${id}`)).body.plays).toBe(3);
-    for (const outcome of [[], [[9, 1]], [[0, 0]], [[0, 1], [0, 2]]]) expect((await call("POST", "/results", a.token, { set: id, game: "knockout", deal: DEAL, outcome })).status).toBe(400);
-    expect((await call("POST", "/results", a.token, { set: "nope", game: "knockout", deal: DEAL, outcome: [[0, 1]] })).status).toBe(404);
+    for (const outcome of [[], [[9, 1]], [[0, 0]], [[0, 1], [0, 2]]]) expect((await call("POST", "/results", a.token, one(id, "knockout", DEAL, outcome))).status).toBe(400);
+    expect((await call("POST", "/results", a.token, one("nope", "knockout", DEAL, [[0, 1]]))).status).toBe(404);
     // Ours count too. What everyone did with whoever they got.
     let last: any;
-    for (const [p, order] of [[a, [0, 1, 2]], [b, [0, 1, 2]], [c, [1, 0, 2]]] as const) last = await call("POST", "/results", p.token, { set: "women", game: "fmk", deal: [0, 1, 2], outcome: order.map((k, f) => [k, f]) });
-    expect(last.body.crowd).toEqual([33, 33, 100]);
-    expect((await call("GET", `/results/${last.body.id}`)).body).toMatchObject({ game: "fmk", deal: [0, 1, 2], set: { id: "women" } });
+    for (const [p, order] of [[a, [0, 1, 2]], [b, [0, 1, 2]], [c, [1, 0, 2]]] as const) last = await call("POST", "/results", p.token, one("women", "fmk", [0, 1, 2], order.map((k, f) => [k, f])));
+    expect(last.body.rounds[0].crowd).toEqual([33, 33, 100]);
+    expect((await call("GET", `/results/${last.body.id}`)).body).toMatchObject({ rounds: [{ game: "fmk", deal: [0, 1, 2] }], set: { id: "women" } });
+  });
+  it("plays a set with the games its maker chose, and keeps the whole mix as one result", async () => {
+    const { token } = await person();
+    for (const mix of [[], ["nope"], ["team"], undefined]) expect((await call("POST", "/sets", token, await draft(token, { mix }))).status).toBe(400);
+    const id = await make(token, { mix: ["king", "team", "fmk", "king", "knockout"] });
+    // Four photos aren't enough for a $15 team, and nothing comes twice.
+    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["king", "fmk", "knockout"]);
+    const rounds = [{ game: "king", deal: DEAL, outcome: [[1, 3]] }, { game: "fmk", deal: [0, 1, 2], outcome: [[0, 0], [1, 1], [2, 2]] }, { game: "knockout", deal: DEAL, outcome: [[2, 1], [1, 2]] }];
+    const res = await call("POST", "/results", token, { set: id, rounds });
+    expect(res.body).toMatchObject({ best: 2, share: null, rounds });
+    expect((await call("GET", "/me", token)).body.results[0]).toMatchObject({ id: res.body.id, set: "Test set", top: { name: "C" } });
+    for (const bad of [[], [rounds[0], rounds[0]], [{ ...rounds[0], deal: [0, 9] }], [null]]) expect((await call("POST", "/results", token, { set: id, rounds: bad })).status).toBe(400);
+    // From before there were mixes.
+    await env.DB.prepare("update sets set mix = null where id = ?").bind(id).run();
+    await env.DB.prepare("insert into results (id, set_id, game, user_id, deal, outcome, first, created_at) select 'oldone', set_id, 'knockout', user_id, '[0,1,2,3]', '[[3,1],[0,2]]', 0, 0 from results where id = ?").bind(res.body.id).run();
+    expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["fmk", "knockout"]);
+    expect((await call("GET", "/results/oldone")).body).toMatchObject({ best: 3, rounds: [{ game: "knockout", deal: [0, 1, 2, 3] }] });
   });
   it("hides a set after three different reporters, and an admin can restore it", async () => {
     const maker = await person();
@@ -99,8 +119,8 @@ describe("api", () => {
     expect(await of()).toMatchObject({ plays: 0, heat: 0, count: 16 });
     for (const winner of [2, 2, 5]) {
       const { token } = await person();
-      // Playing the same game again doesn't make a set any hotter.
-      for (let k = 0; k < 2; k++) await call("POST", "/results", token, { set: "dogs", game: "last", deal: [0, 1, 2, 3, 4, 5, 6, 7, 8], outcome: [[winner, 1]] });
+      // Playing it again doesn't make a set any hotter.
+      for (let k = 0; k < 2; k++) await call("POST", "/results", token, one("dogs", "last", [0, 1, 2, 3, 4, 5, 6, 7, 8], [[winner, 1]]));
     }
     const dogs = await of();
     expect(dogs).toMatchObject({ plays: 3, heat: 3, top: { share: 67 } });
@@ -117,7 +137,7 @@ describe("api", () => {
     const photo = async (s: string) => (await call("GET", `/sets/${s}`)).body.pics[0].src as string;
     const [gone, kept] = [await photo(id), await photo(second)];
     const seen = async (src: string) => (await env.PICTURES.get(src.slice(3))) !== null;
-    const played = (await call("POST", "/results", other.token, { set: id, game: "knockout", deal: DEAL, outcome: [[0, 1]] })).body.id;
+    const played = (await call("POST", "/results", other.token, one(id, "knockout", DEAL, [[0, 1]]))).body.id;
     expect((await call("DELETE", `/sets/${id}`, maker.token)).status).toBe(200);
     expect([await seen(gone), await seen(kept)]).toEqual([false, true]);
     expect((await call("GET", `/results/${played}`)).status).toBe(404);
@@ -133,10 +153,10 @@ describe("api", () => {
     const html = await (await get(`/set/${id}`)).text();
     expect(html).toContain("<title>&#60;/script&#62;&#60;b&#62;$&#38; &#38; co | Tierdrop</title>");
     expect(html).not.toContain("</script><b>");
-    const r = (await call("POST", "/results", token, { set: "cars", game: "last", deal: [0, 1, 2, 3, 4, 5, 6, 7, 8], outcome: [[3, 1]] })).body;
-    const page = (await (await get(`/_page/set/cars/last?vs=${r.id}`)).json()) as any;
-    expect(page).toMatchObject({ path: `/set/cars/last?vs=${r.id}`, view: { kind: "set", game: "last", vs: { id: r.id, userId: user.id } } });
-    for (const path of ["/", "/create", "/me", "/privacy", "/terms", "/set/women", "/set/dogs/mini", `/r/${r.id}`, "/t/BCDFG"]) expect((await get(path)).status, path).toBe(200);
+    const r = (await call("POST", "/results", token, one("cars", "last", [0, 1, 2, 3, 4, 5, 6, 7, 8], [[3, 1]]))).body;
+    const page = (await (await get(`/_page/set/cars/play?vs=${r.id}`)).json()) as any;
+    expect(page).toMatchObject({ path: `/set/cars/play?vs=${r.id}`, view: { kind: "set", play: true, vs: { id: r.id, userId: user.id } } });
+    for (const path of ["/", "/create", "/me", "/privacy", "/terms", "/set/women", "/set/dogs/play", `/r/${r.id}`, "/t/BCDFG"]) expect((await get(path)).status, path).toBe(200);
     for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
     expect((await get("/l/old")).headers.get("location")).toBe("/");
     const plain = (host: string) => exports.default.fetch(`http://${host}/create?a=1`, { redirect: "manual" });
@@ -160,5 +180,30 @@ describe("games", () => {
     expect(alike("rank", [[0, 1], [1, 2], [2, 3]], [[0, 1], [1, 2], [2, 3]])).toBe(100);
     expect(alike("fmk", [[0, 0], [1, 1], [2, 2]], [[0, 0], [2, 1], [1, 2]])).toBe(33);
     expect(alike("team", [[0, 5], [1, 5]], [[0, 5], [3, 1]])).toBe(50);
+  });
+  it("deals new faces every round, and the favourites in the last one", () => {
+    const n = 20;
+    const first = nextDeal("fmk", n, [], 3);
+    const rounds: Round[] = [{ game: "fmk", deal: first, outcome: first.map((k, at) => [k, at % 3]) }];
+    const second = nextDeal("mini", n, rounds, 3);
+    expect(second.some((k) => first.includes(k))).toBe(false);
+    rounds.push({ game: "mini", deal: second, outcome: second.map((k, at) => [k, at < 4 ? 0 : 4]) });
+    const last = nextDeal("knockout", n, rounds, 3);
+    expect(last).toHaveLength(8);
+    expect(second.slice(0, 4).every((k) => last.includes(k))).toBe(true);
+    expect(first.filter((_, at) => at % 3 === 2).some((k) => last.includes(k))).toBe(false);
+    // Whatever the number of photos, every game gets a deal it can be played and saved with.
+    for (const g of GAMES) for (let n = g.min; n <= 64; n++) for (const alone of [true, false]) {
+      const size = sizeOf(g.id, n, alone);
+      expect(size <= n && size >= Math.min(g.min, g.id === "fmk" ? 3 : 4), `${g.id} ${n}`).toBe(true);
+    }
+  });
+  it("finds the winner of a mix, and how alike two of them are", () => {
+    const tiers: Round = { game: "mini", deal: [0, 1, 2, 3, 4], outcome: [[0, 0], [1, 0], [2, 4]] };
+    const ko: Round = { game: "knockout", deal: DEAL, outcome: [[1, 1], [0, 2]] };
+    expect([best([tiers, ko]), best([ko, tiers]), best([tiers])]).toEqual([1, 1, 0]);
+    expect(together([tiers, ko], [tiers, { ...ko, outcome: [[0, 1], [1, 2]] }])).toBeGreaterThanOrEqual(50);
+    expect(together([tiers, ko], [tiers, ko])).toBe(100);
+    for (const n of [4, 5, 9, 10, 64]) { const mix = surprise(n); expect(cleanMix(mix, n)).toEqual(mix); expect(mix.length).toBeGreaterThan(1); }
   });
 });

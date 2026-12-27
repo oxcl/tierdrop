@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { type GameId, type Outcome, type Shared, counted, fits, gameOf } from "../lib/games.ts";
+import { type GameId, type Outcome, type Shared, counted, fits } from "../lib/games.ts";
+import { MOST_ROUNDS, type Round, best, cleanMix } from "../lib/mix.ts";
 import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
 import { batch, q } from "./db.ts";
 
@@ -106,13 +107,15 @@ export async function createSet(user: User, body: any): Promise<string> {
     name: clean(x?.name, 40),
     shots: (Array.isArray(x?.shots) ? x.shots : []).slice(0, MOST.shots).map((s: any) => ({ id: clean(s?.id, 20), ...(s?.wide === true && { w: 1 as const }) })),
   }));
+  const mix = cleanMix(body.mix, items.length);
+  if (!mix.length) throw new Oops(400, "Pick at least one game.");
   const ids = items.flatMap((x) => x.shots.map((s) => s.id));
   if (items.some((x) => !x.shots.length)) throw new Oops(400, "One of them has no photo.");
   const [{ n }] = await q("select count(*) as n from images where user_id = ? and id in (select value from json_each(?))", user.id, JSON.stringify(ids));
   if (n !== new Set(ids).size) throw new Oops(400, "A photo didn't arrive. Add it again.");
   await limit("sets", user, 30);
   const [id, now] = [newId(), Date.now()];
-  await q("insert into sets (id, user_id, title, items, public, hot, created_at) values (?, ?, ?, ?, ?, ?, ?)", id, user.id, title, JSON.stringify(items), body.public === true ? 1 : 0, now / HALF_LIFE, now);
+  await q("insert into sets (id, user_id, title, items, mix, public, hot, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)", id, user.id, title, JSON.stringify(items), JSON.stringify(mix), body.public === true ? 1 : 0, now / HALF_LIFE, now);
   return id;
 }
 
@@ -120,7 +123,11 @@ const picsOf = (kept: string): Pic[] => (JSON.parse(kept) as Kept).map(({ name, 
   const [first, ...more] = shots.map((s) => ({ src: `/i/${s.id}`, ...(s.w ? { wide: true } : { at: "50% 25%" }) }));
   return { name, ...first, ...(more.length && { more }) };
 });
-const toSet = (r: any): PhotoSet => ({ id: r.id, title: r.title, author: r.author, authorId: r.user_id, plays: r.plays, pics: picsOf(r.items) });
+const toSet = (r: any): PhotoSet => {
+  const pics = picsOf(r.items);
+  // Sets from before people could choose the games get a few that nearly always work.
+  return { id: r.id, title: r.title, mix: cleanMix(r.mix ? JSON.parse(r.mix) : ["fmk", "mini", "knockout"], pics.length), author: r.author, authorId: r.user_id, plays: r.plays, pics };
+};
 
 /** What people shared with everyone, most popular first, or everything of one person. */
 const listed = (viewer: User | null, mine = false) => q(
@@ -146,15 +153,14 @@ function numbers(ids: string[]): Promise<Map<string, Numbers>> {
 }
 async function count(ids: string) {
   const [tallies, lately] = await Promise.all([
-    q(`select set_id, item, sum(n) as n, sum(iif(game in ('knockout', 'king', 'last', 'rank'), n, 0)) as won from tallies
-       where set_id in (select value from json_each(?)) and (item = -1 or game in ('knockout', 'king', 'last', 'rank')) group by set_id, item`, ids),
+    q("select set_id, item, n from tallies where set_id in (select value from json_each(?)) and game = 'mix'", ids),
     q("select set_id, count(*) as n from results where set_id in (select value from json_each(?)) and first = 1 and created_at > ? group by set_id", ids, Date.now() - HALF_LIFE),
   ]);
   const heat = new Map(lately.map((r) => [r.set_id, r.n]));
   const all = new Map<string, Numbers>();
-  for (const { set_id: id, n, won } of tallies.filter((t) => t.item === -1)) {
-    const best = tallies.filter((t) => t.set_id === id && t.item >= 0).sort((a, b) => b.won - a.won)[0];
-    all.set(id, { plays: n, heat: heat.get(id) ?? 0, ...(best && won >= CROWD_MIN && { top: { item: best.item, share: Math.round((100 * best.won) / won) } }) });
+  for (const { set_id: id, n } of tallies.filter((t) => t.item === -1)) {
+    const first = tallies.filter((t) => t.set_id === id && t.item >= 0).sort((a, b) => b.n - a.n)[0];
+    all.set(id, { plays: n, heat: heat.get(id) ?? 0, ...(first && n >= CROWD_MIN && { top: { item: first.item, share: Math.round((100 * first.n) / n) } }) });
   }
   return all;
 }
@@ -202,23 +208,26 @@ export async function deleteSet(user: User, id: string) {
 
 // --- results --------------------------------------------------------------------------------
 
-/** Saves a finished game, and counts it for the crowd if it's this person's first with this set. */
+/** Saves a finished mix, and counts it for the crowd if it's this person's first with this set. */
 export async function addResult(user: User, body: any): Promise<string> {
   await limit("results", user, 400);
   const setId = clean(body?.set, 20);
   const set = await getSet(setId, user);
   if (!set) throw new Oops(404, "This set is gone.");
-  const game = gameOf(String(body?.game))?.id;
-  if (!game || !fits(game, set.pics.length, body.deal, body.outcome)) throw new Oops(400, "That's not how this game ends.");
-  const outcome: Outcome = body.outcome;
+  const given: any[] = Array.isArray(body?.rounds) ? body.rounds : [];
+  const known = cleanMix(given.map((r) => r?.game), set.pics.length);
+  if (!given.length || given.length > MOST_ROUNDS || known.length !== given.length || !given.every((r) => fits(r.game, set.pics.length, r.deal, r.outcome))) throw new Oops(400, "That's not how this one ends.");
+  const rounds: Round[] = given.map(({ game, deal, outcome }) => ({ game, deal, outcome }));
   const [id, now] = [newId(), Date.now()];
+  const tally = [...rounds.map((r) => ({ game: r.game as string, o: counted(r.game, r.outcome) })), { game: "mix", o: [[best(rounds), 0]] as Outcome }]
+    .flatMap(({ game, o }) => [[-1, 0], ...o].map(([item, slot]) => [game, item, slot]));
   const counts = "exists (select 1 from results where id = ?1 and first = 1)";
   await batch(
     [`insert into results (id, set_id, game, user_id, deal, outcome, first, created_at)
-      select ?1, ?2, ?3, ?4, ?5, ?6, not exists (select 1 from results where set_id = ?2 and game = ?3 and user_id = ?4), ?7`,
-      id, setId, game, user.id, JSON.stringify(body.deal), JSON.stringify(outcome), now],
-    [`insert into tallies (set_id, game, item, slot, n) select ?2, ?3, value ->> 0, value ->> 1, 1 from json_each(?4) where ${counts}
-      on conflict do update set n = n + 1`, id, setId, game, JSON.stringify([[-1, 0], ...counted(game, outcome)])],
+      select ?1, ?2, 'mix', ?3, '[]', ?4, not exists (select 1 from results where set_id = ?2 and game = 'mix' and user_id = ?3), ?5`,
+      id, setId, user.id, JSON.stringify(rounds), now],
+    [`insert into tallies (set_id, game, item, slot, n) select ?2, value ->> 0, value ->> 1, value ->> 2, 1 from json_each(?3) where ${counts}
+      on conflict do update set n = n + 1`, id, setId, JSON.stringify(tally)],
     // Adds one player's worth of heat: hot stays the logarithm of a sum that halves over time.
     [`update sets set plays = plays + 1, hot = max(hot, ?2) + log2(1 + pow(2, -abs(hot - ?2))) where id = ?3 and ${counts}`, id, now / HALF_LIFE, setId],
   );
@@ -226,33 +235,40 @@ export async function addResult(user: User, body: any): Promise<string> {
   return id;
 }
 
+/** Results from before there were mixes are a single game. */
+const roundsOf = (r: any): Round[] => (r.game === "mix" ? JSON.parse(r.outcome) : [{ game: r.game as GameId, deal: JSON.parse(r.deal), outcome: JSON.parse(r.outcome) }]);
+
 export async function getResult(id: string): Promise<Shared | null> {
   const [r] = await q("select r.*, u.name from results r join users u on u.id = r.user_id where r.id = ?", id);
   const set = r && (await getSet(r.set_id));
   if (!set) return null;
-  const game = r.game as GameId;
-  const outcome: Outcome = JSON.parse(r.outcome);
-  const tally = await q("select item, slot, n from tallies where set_id = ? and game = ?", r.set_id, game);
-  const n = (item: number, slot?: number) => tally.reduce((sum, t) => sum + (t.item === item && (slot === undefined || t.slot === slot) ? t.n : 0), 0);
-  const same = new Map(counted(game, outcome));
-  // Not everyone gets dealt everyone. With tiers and fates it's known who did, otherwise it's out of all games.
-  const crowd = outcome.map(([k], at) => {
-    const slot = same.get(k);
-    if (slot === undefined || (same.size === 1 && at > 0)) return null;
-    const of = ["fmk", "mini"].includes(game) ? n(k) : n(-1);
-    return of < CROWD_MIN ? null : Math.round((100 * n(k, slot)) / of);
-  });
-  return { id: r.id, game, name: r.name, userId: r.user_id, set, deal: JSON.parse(r.deal), outcome, crowd };
+  const rounds = roundsOf(r);
+  const tally = await q("select game, item, slot, n from tallies where set_id = ? and game in (select value from json_each(?))", r.set_id, JSON.stringify(["mix", ...rounds.map((x) => x.game)]));
+  const n = (game: string, item: number, slot?: number) => tally.reduce((sum, t) => sum + (t.game === game && t.item === item && (slot === undefined || t.slot === slot) ? t.n : 0), 0);
+  const part = (n: number, of: number) => (of < CROWD_MIN ? null : Math.round((100 * n) / of));
+  const top = best(rounds);
+  return {
+    id: r.id, name: r.name, userId: r.user_id, set, best: top, share: part(n("mix", top), n("mix", -1)),
+    rounds: rounds.map(({ game, deal, outcome }) => {
+      const same = new Map(counted(game, outcome));
+      return { game, deal, outcome, crowd: outcome.map(([k], at) => {
+        const slot = same.get(k);
+        if (slot === undefined || (same.size === 1 && at > 0)) return null;
+        // Not everyone gets dealt everyone. With tiers and fates it's known who did, otherwise it's out of all games.
+        return part(n(game, k, slot), ["fmk", "mini"].includes(game) ? n(game, k) : n(game, -1));
+      }) };
+    }),
+  };
 }
 
 export async function myResults(user: User) {
   const rows = await q(
-    `select r.id, r.game, r.set_id, r.outcome, s.title, s.items from results r left join sets s on s.id = r.set_id
+    `select r.id, r.game, r.set_id, r.deal, r.outcome, s.title, s.items from results r left join sets s on s.id = r.set_id
      where r.user_id = ? order by r.created_at desc limit 50`, user.id);
   return rows.flatMap((r) => {
     const pics = r.items ? picsOf(r.items) : ourSet(r.set_id)?.pics;
-    const top = pics?.[JSON.parse(r.outcome)[0][0]];
-    return top ? [{ id: r.id as string, game: gameOf(r.game)!.name, set: (r.title ?? OURS.find((s) => s.id === r.set_id)!.title) as string, top: { ...top, more: undefined } }] : [];
+    const top = pics?.[best(roundsOf(r))];
+    return top ? [{ id: r.id as string, set: (r.title ?? ourSet(r.set_id)!.title) as string, top: { ...top, more: undefined } }] : [];
   });
 }
 

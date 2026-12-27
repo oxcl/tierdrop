@@ -38,7 +38,7 @@ data class Sets(val ours: List<PhotoSet>, val feed: List<SetCard>)
 data class User(val id: String, val name: String)
 
 @Serializable
-data class Played(val id: String, val game: String, val set: String, val top: Pic)
+data class Played(val id: String, val set: String, val top: Pic)
 
 @Serializable
 data class Me(val user: User, val sets: List<SetCard>, val results: List<Played>)
@@ -53,10 +53,10 @@ private data class Problem(val error: String = "Something broke. Try again.")
 private data class Made(val id: String)
 
 @Serializable
-private data class NewResult(val set: String, val game: String, val deal: List<Int>, val outcome: List<List<Int>>)
+private data class NewResult(val set: String, val rounds: List<Round>)
 
 @Serializable
-private data class NewSet(val title: String, val public: Boolean, val items: List<Item>) {
+private data class NewSet(val title: String, val public: Boolean, val mix: List<String>, val items: List<Item>) {
     @Serializable
     data class Item(val name: String, val shots: List<Sent>)
 
@@ -89,7 +89,7 @@ class Api(private val context: Context) {
     suspend fun sets(): Sets = get<Sets>("/sets").also { withContext(Dispatchers.IO) { runCatching { shelf.writeText(json.encodeToString(it)) } } }
     suspend fun set(id: String): PhotoSet = get("/sets/$id")
     suspend fun result(id: String): Shared = get("/results/$id")
-    suspend fun save(set: String, game: Game, deal: List<Int>, outcome: List<List<Int>>): Shared = signedIn { send("POST", "/results", NewResult(set, game.id, deal, outcome)) }
+    suspend fun save(set: String, rounds: List<Round>): Shared = signedIn { send("POST", "/results", NewResult(set, rounds)) }
     suspend fun me(): Me = signedIn { get("/me") }
     suspend fun rename(name: String) { signedIn { send<Unit, _>("PATCH", "/me", mapOf("name" to name)) } }
     suspend fun deleteSet(id: String) { signedIn { call<Unit>("DELETE", "/sets/$id", null) } }
@@ -113,7 +113,7 @@ class Api(private val context: Context) {
                 }
             } }.awaitAll().toMap()
         }
-        return signedIn { send<Made, _>("POST", "/sets", NewSet(set.title, everyone, set.pics.map { p -> NewSet.Item(p.name, p.shots.map { NewSet.Sent(ids.getValue(it.src), it.wide) }) })).id }
+        return signedIn { send<Made, _>("POST", "/sets", NewSet(set.title, everyone, set.games.map { it.id }, set.pics.map { p -> NewSet.Item(p.name, p.shots.map { NewSet.Sent(ids.getValue(it.src), it.wide) }) })).id }
     }
 
     /** Takes hold of a rope. Every message arrives on [heard], and null once the line is gone, with its closing code. */

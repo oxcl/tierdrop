@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GOLD, burst, jolt, middle } from "@/lib/fx";
 import { FATE, type GameId, TIERS } from "@/lib/games";
+import { shuffle } from "@/lib/mix";
 import { buzz, play } from "@/lib/sound";
 import type { Pic } from "@/lib/types";
 import { Photo, Photos } from "./photo";
@@ -11,12 +12,6 @@ export type Row = [Pic, number];
 type End = (rows: Row[], dealt?: Pic[]) => void;
 /** `fixed`: the photos have to stay as dealt, because a friend got the same ones. */
 type Playing = { pics: Pic[]; end: End; fixed?: boolean };
-
-export const shuffle = <T,>(list: T[]) => {
-  const a = [...list];
-  for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
-  return a;
-};
 
 // --- two at a time ------------------------------------------------------------------------------
 
@@ -281,7 +276,7 @@ function Fmk({ pics, end }: Playing) {
         if (next.length < rounds) { play("swoosh"); setAll(next); setWho([null, null, null]); return; }
         play("win");
         end(next.flatMap((w, r) => w.map((k, f): Row => [pics[r * 3 + k], f])));
-      }}>{done ? (all.length + 1 < rounds ? "Next three" : "See them all") : `${all.length + 1} of ${rounds}`}</button>
+      }}>{done ? (all.length + 1 < rounds ? "Next three" : "Done") : `${all.length + 1} of ${rounds}`}</button>
     </div>
   );
 }
