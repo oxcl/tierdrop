@@ -88,6 +88,13 @@ function head({ page, found }: { page: Page; found: Found }) {
 }
 
 const site = new Hono<{ Bindings: Env }>();
+/** Real addresses only work encrypted. Local ones, like localhost and 10.0.2.2, stay as they are. */
+site.use(async (c, next) => {
+  const url = new URL(c.req.url);
+  if (url.protocol !== "http:" || !/\.[a-z]+$/.test(url.hostname)) return next();
+  url.protocol = "https:";
+  return c.redirect(url.href, 308);
+});
 site.route("/", api);
 
 site.get("/i/:id", async (c) => {

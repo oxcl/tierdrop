@@ -148,6 +148,9 @@ describe("api", () => {
     for (const path of ["/nope", "/l/nope", "/r/nope", "/g/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
     const { code } = (await call("POST", "/parties", token, { listId: id, name: "Ana" })).body;
     expect((await get(`/p/${code.toLowerCase()}`)).headers.get("location")).toBe(`/p/${code}`);
+    const plain = (host: string) => exports.default.fetch(`http://${host}/create?a=1`, { redirect: "manual" });
+    expect((await plain("tierdrop.test")).headers.get("location")).toBe("https://tierdrop.test/create?a=1");
+    expect((await plain("10.0.2.2:3000")).status).toBe(200);
     expect((await get(`/p/${code}/qr`)).headers.get("content-type")).toBe("image/png");
   });
 });
