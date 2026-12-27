@@ -55,7 +55,7 @@ android apksim -- app/build/outputs/apk/debug/app-debug.apk
 
 Everyone gets the same list each UTC day, picked from featured lists. Feature one with `POST /api/admin/moderate` and `{"action": "feature", "id": "<list>"}`, using `ADMIN_TOKEN` as the bearer token. Without featured lists the home page shows a plain welcome instead.
 
-Item art is Microsoft's Fluent 3D emoji (MIT, from `@lobehub/fluent-emoji-3d`). `web/scripts/stickers.ts` turns every emoji and logo into a die-cut sticker once, at build time, so serving them is free. New items get a matching one from `web/lib/suggest.ts`.
+Item art is Microsoft's Fluent 3D emoji (MIT, from `@lobehub/fluent-emoji-3d`). `web/scripts/stickers.ts` turns every emoji and logo into a die-cut sticker once, at build time, so serving them is free. The app carries copies of the few that its introduction shows (`android/app/src/main/res/drawable-nodpi`). New items get a matching one from `web/lib/suggest.ts`.
 
 ## Playing together
 

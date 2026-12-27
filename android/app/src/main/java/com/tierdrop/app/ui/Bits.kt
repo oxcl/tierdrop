@@ -187,6 +187,12 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
         },
     )
 
+/** Stickers that come with the app, so the introduction shows at once, even offline. Copies of the website's. */
+private val packed = mapOf(
+    "🍕" to R.drawable.e_1f355, "🍣" to R.drawable.e_1f363, "🍔" to R.drawable.e_1f354, "🌮" to R.drawable.e_1f32e, "💘" to R.drawable.e_1f498,
+    "✅" to R.drawable.e_2705, "📅" to R.drawable.e_1f4c5, "🎉" to R.drawable.e_1f389, "🎨" to R.drawable.e_1f3a8,
+)
+
 /** Where an item's art lives, if it has any. */
 internal fun picture(item: Item): String? {
     val (image, emoji) = item.image to item.emoji
@@ -203,7 +209,7 @@ internal fun picture(item: Item): String? {
 fun Sticker(item: Item, modifier: Modifier = Modifier, tint: ColorFilter? = null) {
     BoxWithConstraints(modifier.aspectRatio(1f).clearAndSetSemantics {}, Alignment.Center) {
         val w = maxWidth
-        val art = picture(item)
+        val art: Any? = packed[item.emoji].takeIf { item.image == null } ?: picture(item)
         var broken by remember(art) { mutableStateOf(false) }
         if (art != null && !broken) {
             AsyncImage(art, null, Modifier.fillMaxSize(), colorFilter = tint, onError = { broken = true })

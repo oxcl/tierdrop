@@ -1,6 +1,7 @@
 package com.tierdrop.app
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import android.content.Context
 import android.net.Uri
 import android.graphics.Paint
 import android.graphics.Color
@@ -24,18 +25,26 @@ import com.tierdrop.app.ui.GAME_INFO
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.core.content.edit
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
 /** Uses the real app against a running website (see tierdrop.debugBaseUrl). Leaves screenshots in files/shots. */
 class PlayThroughTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    companion object {
+        /** These tests start on the home page. WelcomeTest covers the introduction. */
+        @BeforeClass @JvmStatic
+        fun skipTheIntroduction() = InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("welcomed", true) }
+    }
 
     private val button = hasClickAction() and isEnabled()
     private fun all(m: SemanticsMatcher) = ui.onAllNodes(m)

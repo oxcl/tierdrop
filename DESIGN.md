@@ -18,6 +18,8 @@
 
 **Playing together** uses the same stages, with a clock and everyone's faces on top. Players are animal stickers, the host wears the crown. After each card the night stage shows who picked what, and the biggest camp turns gold. Drip teases the group, never one person's taste.
 
+**The introduction (Android)** is played, not read: Love & Lose and one This or That rank four foods for real, then the board shows up. It can be skipped, works offline, and never gets in the way of a shared link.
+
 **Colour elsewhere.** Lists get one of eight poster colours from their id. Tier boards are dark (`#1A1D35`) in light and dark mode, with S to D in coral, orange, yellow, green and blue.
 
 **Drip** (the mascot) reacts and referees. Drip never blocks the answer.

@@ -122,6 +122,7 @@ fun App(m: AppModel) {
     AnimatedContent(m.stack.last(), transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "screen", contentKey = { it.toString() }) { s ->
         // Remembers where each page was scrolled to, and that a winner was already revealed.
         kept.SaveableStateProvider(s.toString()) { when (s) {
+            Screen.Welcome -> Welcome(m)
             Screen.Home -> Home(m)
             Screen.Create -> Create(m)
             Screen.You -> You(m)
@@ -557,6 +558,7 @@ private fun You(m: AppModel) {
                 if (me.lists.isEmpty()) Body("No lists yet.", color = C.muted)
                 for (l in me.lists) ItemRow(l.items[0], l.title, "${l.players} played", onClick = { m.open(Screen.List(l.id)) }) { Cross("Delete ${l.title}") { asking = l } }
                 Row(Modifier.fillMaxWidth().padding(top = 30.dp), Arrangement.Center) {
+                    Link("How it works") { m.open(Screen.Welcome) }
                     Link("Privacy") { uris.openUri("${BuildConfig.BASE_URL}/privacy") }
                     Link("Terms") { uris.openUri("${BuildConfig.BASE_URL}/terms") }
                 }

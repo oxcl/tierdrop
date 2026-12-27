@@ -32,6 +32,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 sealed interface Screen {
+    data object Welcome : Screen
     data object Home : Screen
     data object Create : Screen
     data object You : Screen
@@ -45,7 +46,8 @@ sealed interface Screen {
 class AppModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
     val api = (app as TierdropApp).api
     val sounds = (app as TierdropApp).sounds
-    val stack = mutableStateListOf<Screen>(Screen.Home)
+    private val settings = app.getSharedPreferences("settings", Application.MODE_PRIVATE)
+    val stack = mutableStateListOf<Screen>(if (settings.getBoolean("welcomed", false)) Screen.Home else Screen.Welcome)
     val home = HomeState()
     val draft = Draft()
     private val drafts = app.getSharedPreferences("draft", Application.MODE_PRIVATE)
@@ -59,7 +61,18 @@ class AppModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         viewModelScope.launch { snapshotFlow { draft.save() }.collect { drafts.edit { putString("json", Json.encodeToString(it)) } } }
     }
 
-    fun open(s: Screen) { if (stack.last() != s) stack.add(s) }
+    fun open(s: Screen) {
+        // A shared link or an invitation comes first: whoever follows one already knows what they came for.
+        if (stack.first() == Screen.Welcome) welcomed()
+        if (stack.last() != s) stack.add(s)
+    }
+
+    /** The introduction was finished or skipped, so it doesn't come up by itself again. */
+    fun welcomed() {
+        settings.edit { putBoolean("welcomed", true) }
+        if (stack.first() == Screen.Welcome) stack[0] = Screen.Home else if (stack.last() == Screen.Welcome) back()
+    }
+
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
 

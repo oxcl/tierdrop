@@ -111,6 +111,7 @@ import com.tierdrop.app.ApiException
 import com.tierdrop.app.AppModel
 import com.tierdrop.app.BuildConfig
 import com.tierdrop.app.Game
+import com.tierdrop.app.Item
 import com.tierdrop.app.Mood
 import com.tierdrop.app.Result
 import com.tierdrop.app.Say
@@ -283,7 +284,7 @@ private fun Modifier.shiver(fast: Boolean): Modifier {
 }
 
 @Composable
-private fun Confetti() {
+internal fun Confetti() {
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) { t.animateTo(1f, tween(3600, easing = LinearEasing)) }
     val colors = remember { C.tiers + Color(0xFFFF7FB0) + Color.White }
@@ -326,17 +327,21 @@ private fun ResultPage(m: AppModel, r: Result) {
 }
 
 @Composable
-internal fun Board(r: Result) = Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.board).padding(8.dp), Arrangement.spacedBy(8.dp)) {
+internal fun Board(r: Result) = Board(r.list.items, r.order, r.tiers)
+
+/** [order] is best to worst, and [tiers] has the tier of each place in it. At least [across] stickers fit side by side. */
+@Composable
+internal fun Board(items: List<Item>, order: List<Int>, tiers: List<Int>, across: Int = 3) = Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.board).padding(8.dp), Arrangement.spacedBy(8.dp)) {
     TIERS.forEachIndexed { t, tier ->
-        val row = r.order.filterIndexed { pos, _ -> r.tiers[pos] == t }
+        val row = order.filterIndexed { pos, _ -> tiers[pos] == t }
         if (row.isNotEmpty()) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(C.row).drawBehind { drawRect(C.tiers[t], size = Size(62.dp.toPx(), size.height)) }, verticalAlignment = Alignment.CenterVertically,
         ) {
             Title(tier, Modifier.width(62.dp), 36, C.ink, TextAlign.Center)
             BoxWithConstraints(Modifier.weight(1f).padding(7.dp)) {
-                val each = (maxWidth - 12.dp) / maxOf(3, (maxWidth / 96.dp).toInt())
+                val each = (maxWidth - 12.dp) / maxOf(across, (maxWidth / 96.dp).toInt())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in row) Column(Modifier.width(each), horizontalAlignment = Alignment.CenterHorizontally) { Sticker(r.list.items[k]); Body(r.list.items[k].name, size = 13, color = Color.White, align = TextAlign.Center, maxLines = 3) }
+                    for (k in row) Column(Modifier.width(each), horizontalAlignment = Alignment.CenterHorizontally) { Sticker(items[k]); Body(items[k].name, size = 13, color = Color.White, align = TextAlign.Center, maxLines = 3) }
                 }
             }
         }
