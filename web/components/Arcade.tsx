@@ -92,7 +92,7 @@ function Photos({ pic, className = "", children }: { pic: Pic; className?: strin
       </span>
       {pic.name && <b>{pic.name}</b>}
       <span className="dots" aria-hidden="true">{shots.map((x, n) => <span key={x.src} className={n === k ? "on" : ""} />)}</span>
-      {k > 0 && <span className="flip" onClick={flip(-1)}>‹</span>}{k < shots.length - 1 && <span className="flip next" onClick={flip(1)}>›</span>}
+      {k > 0 && <span className="flip" onClick={flip(-1)}>‹</span>}{k < shots.length - 1 && <span className="flip a-next" onClick={flip(1)}>›</span>}
       {children}
     </span>
   );
@@ -122,7 +122,7 @@ function Versus({ pair, note, onPick, badge, stays, round }: { pair: [Pic, Pic];
   }, [won]);
   const announce = before.n > 0 && before.round !== round ? round : undefined;
   return (
-    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "wait" : ""}`}>
+    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "a-round" : ""}`}>
       {!stays && before.pic && won === null && <div className="under"><Photos pic={before.pic} /></div>}
       {announce && won === null && <h2 key={announce}>{announce}</h2>}
       {pair.map((p, k) => (
