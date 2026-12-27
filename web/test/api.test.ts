@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { GAMES, alike, fits } from "../lib/games";
+import { GAMES, alike, askFrom, fits } from "../lib/games";
 import { type Round, best, cleanMix, nextDeal, sizeOf, surprise, together } from "../lib/mix";
 import { call, person, setUp } from "./call";
 
@@ -86,7 +86,7 @@ describe("api", () => {
   });
   it("plays a set with the games its maker chose, and keeps the whole mix as one result", async () => {
     const { token } = await person();
-    for (const mix of [[], ["nope"], ["team"], undefined]) expect((await call("POST", "/sets", token, await draft(token, { mix }))).status).toBe(400);
+    for (const mix of [[], ["nope"], ["team", "mini"], undefined]) expect((await call("POST", "/sets", token, await draft(token, { mix }))).status).toBe(400);
     const id = await make(token, { mix: ["king", "team", "fmk", "king", "knockout"] });
     // Four photos aren't enough for a $15 team, and nothing comes twice.
     expect((await call("GET", `/sets/${id}`)).body.mix).toEqual(["king", "fmk", "knockout"]);
@@ -188,15 +188,28 @@ describe("games", () => {
     const second = nextDeal("mini", n, rounds, 3);
     expect(second.some((k) => first.includes(k))).toBe(false);
     rounds.push({ game: "mini", deal: second, outcome: second.map((k, at) => [k, at < 4 ? 0 : 4]) });
+    expect(second).toHaveLength(5);
     const last = nextDeal("knockout", n, rounds, 3);
-    expect(last).toHaveLength(8);
-    expect(second.slice(0, 4).every((k) => last.includes(k))).toBe(true);
+    expect(last).toHaveLength(4);
+    expect(last.every((k) => k === first[1] || second.slice(0, 4).includes(k))).toBe(true);
     expect(first.filter((_, at) => at % 3 === 2).some((k) => last.includes(k))).toBe(false);
-    // Whatever the number of photos, every game gets a deal it can be played and saved with.
+    // Quick: no round of a mix takes more than a handful of decisions, and whatever the number of photos, every game gets a deal it can be played and saved with.
     for (const g of GAMES) for (let n = g.min; n <= 64; n++) for (const alone of [true, false]) {
       const size = sizeOf(g.id, n, alone);
       expect(size <= n && size >= Math.min(g.min, g.id === "fmk" ? 3 : 4), `${g.id} ${n}`).toBe(true);
     }
+  });
+  it("ends the quick games the way they're played", () => {
+    // The app works out the same number for these, in GamesTest.kt.
+    expect(askFrom(["/b.webp", "/a.webp", "/c.webp", "/d.webp"].map((src) => ({ src })))).toBe(3);
+    expect(fits("smash", 6, DEAL, DEAL.map((k, at) => [k, at % 2]))).toBe(true);
+    expect(fits("smash", 6, DEAL, [[0, 2]])).toBe(false);
+    expect(fits("save", 6, DEAL, [[0, 0]]) && !fits("save", 6, DEAL, [[0, 1]])).toBe(true);
+    expect(fits("likely", 6, DEAL, [[0, 9]]) && fits("wheel", 6, DEAL, [[0, 0], [1, 1], [2, 2]])).toBe(true);
+    expect(alike("smash", [[0, 0], [1, 1]], [[0, 0], [1, 0]])).toBe(50);
+    // Several stay, so whoever did best before wins. Whoever had to leave can't.
+    const swiped: Round = { game: "smash", deal: DEAL, outcome: [[2, 0], [0, 1], [1, 0], [3, 0]] };
+    expect(best([swiped, { game: "last", deal: DEAL, outcome: [[0, 1], [1, 1], [2, 2], [3, 2]] }])).toBe(1);
   });
   it("finds the winner of a mix, and how alike two of them are", () => {
     const tiers: Round = { game: "mini", deal: [0, 1, 2, 3, 4], outcome: [[0, 0], [1, 0], [2, 4]] };

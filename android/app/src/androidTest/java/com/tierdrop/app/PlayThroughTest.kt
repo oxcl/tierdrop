@@ -112,27 +112,83 @@ class PlayThroughTest {
             ui.waitUntil(5_000) { go.ready }
             assertEquals(game, go.game)
             val pics = go.pics
-            when (game) {
-                Game.Last -> for (p in pics.drop(1)) tap(p.name)
-                Game.Fmk -> for (three in pics.chunked(3)) { tap(three[0].name); tap(three[1].name); tap(if (three === pics.chunked(3).last() || three.last() == pics.last()) "Done" else "Next three") }
-                Game.Team -> { for (x in listOf(0, 4, 8)) tap("${pics[x].name}, $${5 - x / 3}"); tap("That's my team") }
-                Game.King, Game.Knockout -> {
-                    var turns = 0
-                    while (go.rounds.size == k) {
-                        check(++turns < 40) { "$game doesn't end" }
-                        ui.waitUntil(5_000) { go.rounds.size > k || pics.count { has(button(it.name)) } == 2 }
-                        pics.firstOrNull { has(button(it.name)) }?.let { tap(it.name) }
-                        ui.waitForIdle()
-                    }
-                }
-                else -> error("Not in this set")
-            }
+            finish(game, pics) { go.rounds.size > k }
             if (k < set.games.lastIndex) ui.waitUntil(5_000) { go.rounds.size == k + 1 }
         }
         done("mix-end")
         assertTrue(has(hasText("Your number one")))
         ui.onNode(hasText("Round ${set.games.size}")).performScrollTo()
         shot("mix-end-2")
+    }
+
+    /** Plays any game to its end, always liking whoever comes first. */
+    private fun finish(game: Game, pics: List<Pic>, over: () -> Boolean) {
+        val on = { pics.filter { has(button(it.name)) } }
+        when (game) {
+            Game.Last -> for (p in pics.take(pics.size / 2)) tap(p.name)
+            Game.Fmk -> for ((n, three) in pics.chunked(3).withIndex()) { tap(three[0].name); tap(three[1].name); tap(if (n == pics.size / 3 - 1) "Done" else "Next three") }
+            Game.Team -> { val wide = pics.size / 5; for (x in listOf(0, wide, wide * 2)) tap("${pics[x].name}, $${5 - x / wide}"); tap("That's my team") }
+            Game.Smash, Game.Rated -> for ((n, _) in pics.withIndex()) { wait(hasText("${n + 1} of ${pics.size}")); tap(game.marks[n % 2].label) }
+            Game.Rank -> { for (n in pics.indices) tap("${n + 1}"); tap("Lock it in") }
+            Game.Mini -> { for (n in pics.indices) tap("Put in ${"SABCD"[n % 5]}"); tap("Lock it in") }
+            Game.Wheel -> repeat(3) { tap("Stop"); wait(hasText("There you go")); ui.waitUntil(5_000) { over() || !has(hasText("There you go")) } }
+            Game.Save, Game.Likely, Game.King, Game.Knockout -> {
+                val many = if (game == Game.Save || game == Game.Likely) 4 else 2
+                var turns = 0
+                while (!over()) {
+                    check(++turns < 40) { "$game doesn't end" }
+                    ui.waitUntil(6_000) { over() || on().size == many }
+                    on().firstOrNull()?.let { if (!over()) tap(it.name) }
+                    ui.waitForIdle()
+                }
+            }
+        }
+    }
+
+    @Test fun quick() {
+        for ((game, set) in listOf(Game.Smash to "women", Game.Likely to "women", Game.Wheel to "cute", Game.Rated to "cars")) {
+            val pics = start(set, game)
+            if (game == Game.Smash) {
+                // The first one is thrown to the right by hand.
+                val on = ui.onRoot()
+                on.performTouchInput { down(center); repeat(6) { moveBy(Offset(width * .05f, 0f)) } }
+                shot("smash")
+                on.performTouchInput { repeat(3) { moveBy(Offset(width * .06f, 0f)) }; up() }
+                for (n in 2..pics.size) { wait(hasText("$n of ${pics.size}")); tap("Pass") }
+                ui.waitUntil(5_000) { go.over }
+                assertEquals(listOf(0) + List(pics.size - 1) { 1 }, go.rounds[0].outcome.map { it[1] })
+            } else {
+                Thread.sleep(500)
+                shot(game.id)
+                finish(game, pics) { go.over }
+            }
+            done("${game.id}-end")
+            ui.runOnUiThread { m.home() }
+            ui.waitForIdle()
+        }
+    }
+
+    @Test fun savesInTimeAndTooLate() {
+        // Left alone, the clock of a test runs right through the three seconds.
+        ui.mainClock.autoAdvance = false
+        ui.waitUntil(20_000) { m.ours.isNotEmpty() }
+        ui.runOnUiThread { m.play(m.ours.first { it.id == "women" }.copy(mix = listOf("save"))); go.ready = true }
+        ui.mainClock.advanceTimeBy(1200)
+        val pics = go.pics
+        shot("save")
+        all(button(pics[2].name)).onFirst().performClick()
+        ui.mainClock.advanceTimeBy(300)
+        shot("save-one")
+        ui.mainClock.advanceTimeBy(1500)
+        assertTrue(has(hasText("And now?")))
+        ui.mainClock.advanceTimeBy(2200)
+        assertTrue(has(hasText("Too slow", substring = true)))
+        shot("save-late")
+        // Whoever puts the phone down gets a result all the same.
+        ui.mainClock.autoAdvance = true
+        done("save-end")
+        assertEquals(5, go.rounds[0].outcome.size)
+        assertEquals(listOf(go.deal[2], 0), go.rounds[0].outcome[0])
     }
 
     @Test fun knockout() {
@@ -143,7 +199,7 @@ class PlayThroughTest {
         val first = pics.take(2).firstOrNull { it.more.isNotEmpty() }
         if (first != null) { all(hasContentDescription(first.name) and hasClickAction()).onFirst().performTouchInput { swipeLeft() }; ui.waitForIdle(); shot("ko-swiped"); assertEquals("a swipe isn't a pick", 1, m.stack.size - 1) }
         // Whoever stands higher in the deck always wins, so the first one does.
-        repeat(15) { n ->
+        repeat(7) { n ->
             assertTrue("still playing in turn $n: ${m.stack.toList().map { it::class.simpleName }}", m.stack.last() is Screen.Play)
             ui.waitUntil(5_000) { order.count { has(button(it)) } == 2 }
             val on = order.filter { has(button(it)) }
@@ -155,7 +211,7 @@ class PlayThroughTest {
         assertTrue(has(hasText(order[0])))
         tap("Again")
         begin()
-        wait(hasText("Round of 16", substring = true))
+        wait(hasText("Quarter-final", substring = true))
     }
 
     @Test fun king() {
@@ -167,7 +223,7 @@ class PlayThroughTest {
 
     @Test fun fmk() {
         val pics = start("men", Game.Fmk)
-        for (r in 0 until 5) {
+        for (r in 0 until 3) {
             tap(pics[r * 3].name)
             if (r == 0) shot("fmk-1")
             tap(pics[r * 3 + 1].name)
@@ -179,19 +235,19 @@ class PlayThroughTest {
                 wait(hasText("Who would you fuck?"))
                 tap(pics[0].name)
             }
-            tap(if (r < 4) "Next three" else "Done")
+            tap(if (r < 2) "Next three" else "Done")
         }
         done("fmk-end")
     }
 
     @Test fun team() {
         val pics = start("women", Game.Team)
-        fun buy(k: Int, on: Boolean = false) = tap("${pics[k].name}, $${5 - k / 4}${if (on) ", on your team" else ""}")
-        for (k in listOf(0, 1, 9)) buy(k)
+        fun buy(k: Int, on: Boolean = false) = tap("${pics[k].name}, $${5 - k / 3}${if (on) ", on your team" else ""}")
+        for (k in listOf(0, 1, 6)) buy(k)
         wait(hasText("$2"))
         buy(2)
         wait(hasText("3 on your team"))
-        buy(16); buy(17)
+        buy(12); buy(13)
         wait(hasText("$0"))
         shot("team")
         buy(0, on = true)
@@ -204,11 +260,12 @@ class PlayThroughTest {
     @Test fun last() {
         val pics = start("dogs", Game.Last)
         for (k in listOf(4, 0, 7)) tap(pics[k].name)
+        Thread.sleep(700)
         shot("last")
         tap("Bring back ${pics[0].name}")
-        for (k in listOf(0, 1, 2, 3, 5, 8)) tap(pics[k].name)
+        for (k in listOf(1, 2)) tap(pics[k].name)
         done("last-end")
-        assertTrue(has(hasText(pics[6].name)))
+        assertEquals(listOf(0, 3, 5, 6, 8).map { go.deal[it] }, go.rounds[0].outcome.filter { it[1] == 1 }.map { it[0] })
     }
 
     @Test fun rank() {
@@ -220,7 +277,7 @@ class PlayThroughTest {
         ui.onRoot().performTouchInput { down(a); for (t in 1..10) moveTo(Offset(a.x + (b.x - a.x) * t / 10, a.y + (b.y - a.y) * t / 10)); up() }
         ui.waitForIdle()
         wait(hasContentDescription("In place 2: ${pics[4].name}"))
-        for (k in 5 until 10) tap("${k + 1}")
+        for (k in 5 until 8) tap("${k + 1}")
         tap("Lock it in")
         done("rank-end")
     }

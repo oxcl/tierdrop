@@ -21,21 +21,21 @@ const named = (...names: string[]) => names.map((n) => everyone.get(n)!);
 
 /** The sets that come with the site, in the order they're shown until enough people have played. Results count by position, so only ever add at the end of one. */
 const ours: { id: string; title: string; created: string; mix: GameId[]; pics: Credited[] }[] = [
-  { id: "women", title: "Ideal type: women", created: "2026-12-26", mix: ["fmk", "team", "last", "mini", "knockout"], pics: shelf("women") },
-  { id: "kpop", title: "K-pop queens", created: "2026-12-27", mix: ["last", "fmk", "team", "knockout"], pics: [...named("Jennie", "Lisa", "Jisoo"), ...shelf("kpop")] },
-  { id: "actresses", title: "Hollywood's leading ladies", created: "2026-12-27", mix: ["mini", "fmk", "king"], pics: named("Ana de Armas", "Sydney Sweeney", "Margot Robbie", "Jenna Ortega", "Scarlett Johansson", "Zendaya", "Gal Gadot", "Megan Fox", "Emma Watson", "Natalie Portman", "Monica Bellucci", "Anya Taylor-Joy", "Deepika Padukone") },
-  { id: "men", title: "Ideal type: men", created: "2026-12-26", mix: ["fmk", "rank", "team", "knockout"], pics: shelf("men") },
-  { id: "pop", title: "Pop stars", created: "2026-12-27", mix: ["rank", "fmk", "mini", "king"], pics: [...named("Dua Lipa", "Taylor Swift", "Billie Eilish", "Rihanna", "Jennie", "Harry Styles", "Lisa", "Zendaya", "Jisoo"), ...shelf("pop")] },
-  { id: "crush", title: "Celebrity crush", created: "2026-12-27", mix: ["last", "fmk", "team", "king"], pics: named("Zendaya", "Timothée Chalamet", "Margot Robbie", "Henry Cavill", "Jennie", "Pedro Pascal", "Sydney Sweeney", "Jacob Elordi", "Dua Lipa", "Michael B. Jordan", "Ana de Armas", "Harry Styles", "Jenna Ortega", "Ryan Gosling", "Taylor Swift", "Idris Elba", "Megan Fox", "Chris Hemsworth", "Lisa", "Keanu Reeves") },
-  { id: "heroes", title: "Hottest superhero", created: "2026-12-27", mix: ["team", "mini", "fmk", "knockout"], pics: named("Gal Gadot", "Henry Cavill", "Scarlett Johansson", "Chris Hemsworth", "Margot Robbie", "Jason Momoa", "Zendaya", "Robert Pattinson", "Natalie Portman", "Michael B. Jordan", "Idris Elba", "Pedro Pascal") },
-  { id: "cars", title: "Dream cars", created: "2026-12-26", mix: ["king", "mini", "team", "knockout"], pics: shelf("cars") },
-  { id: "football", title: "Football's greatest", created: "2026-12-27", mix: ["team", "last", "rank", "knockout"], pics: shelf("football") },
-  { id: "food", title: "One food for life", created: "2026-12-27", mix: ["last", "mini", "knockout"], pics: shelf("food") },
-  { id: "dogs", title: "Best dog", created: "2026-12-26", mix: ["last", "mini", "rank", "knockout"], pics: shelf("dogs") },
-  { id: "cats", title: "Best cat", created: "2026-12-27", mix: ["mini", "king", "knockout"], pics: shelf("cats") },
-  { id: "cute", title: "Cutest animal", created: "2026-12-27", mix: ["king", "team", "last", "knockout"], pics: shelf("cute") },
-  { id: "wild", title: "Coolest animal", created: "2026-12-27", mix: ["mini", "rank", "king"], pics: shelf("wild") },
-  { id: "places", title: "Dream trip", created: "2026-12-27", mix: ["rank", "last", "knockout"], pics: shelf("places") },
+  { id: "women", title: "Ideal type: women", created: "2026-12-26", mix: ["fmk", "smash", "likely", "last", "knockout"], pics: shelf("women") },
+  { id: "kpop", title: "K-pop queens", created: "2026-12-27", mix: ["save", "fmk", "smash", "likely", "king"], pics: [...named("Jennie", "Lisa", "Jisoo"), ...shelf("kpop")] },
+  { id: "actresses", title: "Hollywood's leading ladies", created: "2026-12-27", mix: ["rated", "fmk", "save", "mini", "knockout"], pics: named("Ana de Armas", "Sydney Sweeney", "Margot Robbie", "Jenna Ortega", "Scarlett Johansson", "Zendaya", "Gal Gadot", "Megan Fox", "Emma Watson", "Natalie Portman", "Monica Bellucci", "Anya Taylor-Joy", "Deepika Padukone") },
+  { id: "men", title: "Ideal type: men", created: "2026-12-26", mix: ["smash", "fmk", "likely", "wheel", "knockout"], pics: shelf("men") },
+  { id: "pop", title: "Pop stars", created: "2026-12-27", mix: ["rated", "likely", "fmk", "save", "king"], pics: [...named("Dua Lipa", "Taylor Swift", "Billie Eilish", "Rihanna", "Jennie", "Harry Styles", "Lisa", "Zendaya", "Jisoo"), ...shelf("pop")] },
+  { id: "crush", title: "Celebrity crush", created: "2026-12-27", mix: ["wheel", "smash", "fmk", "last", "king"], pics: named("Zendaya", "Timothée Chalamet", "Margot Robbie", "Henry Cavill", "Jennie", "Pedro Pascal", "Sydney Sweeney", "Jacob Elordi", "Dua Lipa", "Michael B. Jordan", "Ana de Armas", "Harry Styles", "Jenna Ortega", "Ryan Gosling", "Taylor Swift", "Idris Elba", "Megan Fox", "Chris Hemsworth", "Lisa", "Keanu Reeves") },
+  { id: "heroes", title: "Hottest superhero", created: "2026-12-27", mix: ["likely", "fmk", "save", "team", "knockout"], pics: named("Gal Gadot", "Henry Cavill", "Scarlett Johansson", "Chris Hemsworth", "Margot Robbie", "Jason Momoa", "Zendaya", "Robert Pattinson", "Natalie Portman", "Michael B. Jordan", "Idris Elba", "Pedro Pascal") },
+  { id: "cars", title: "Dream cars", created: "2026-12-26", mix: ["rated", "save", "team", "last", "king"], pics: shelf("cars") },
+  { id: "football", title: "Football's greatest", created: "2026-12-27", mix: ["rated", "likely", "team", "save", "rank"], pics: shelf("football") },
+  { id: "food", title: "One food for life", created: "2026-12-27", mix: ["save", "rated", "last", "mini", "knockout"], pics: shelf("food") },
+  { id: "dogs", title: "Best dog", created: "2026-12-26", mix: ["likely", "last", "wheel", "save", "knockout"], pics: shelf("dogs") },
+  { id: "cats", title: "Best cat", created: "2026-12-27", mix: ["save", "likely", "mini", "king"], pics: shelf("cats") },
+  { id: "cute", title: "Cutest animal", created: "2026-12-27", mix: ["save", "likely", "wheel", "last", "knockout"], pics: shelf("cute") },
+  { id: "wild", title: "Coolest animal", created: "2026-12-27", mix: ["likely", "mini", "save", "rated", "king"], pics: shelf("wild") },
+  { id: "places", title: "Dream trip", created: "2026-12-27", mix: ["save", "rated", "last", "rank"], pics: shelf("places") },
 ];
 // The ones whose photos aren't there yet stay out.
 export const OURS = ours.filter((s) => s.pics.length >= 10);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { party } from "@/lib/fx";
-import { type Shared, gameOf } from "@/lib/games";
+import { type Shared, crowns, gameOf } from "@/lib/games";
 import { type Round, best, nextDeal } from "@/lib/mix";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
@@ -78,12 +78,12 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
 }
 
 /** Says what's next, for as long as it takes to read. A tap skips it. */
-function Next({ at, of, name, line, pic, go }: { at: number; of: number; name: string; line: string; pic?: Pic; go: () => void }) {
-  useEffect(() => { const t = setTimeout(go, at ? 1900 : 1500); return () => clearTimeout(t); }, []);
+function Next({ at, of, name, line, last, pic, go }: { last: boolean; at: number; of: number; name: string; line: string; pic?: Pic; go: () => void }) {
+  useEffect(() => { const t = setTimeout(go, at ? 1250 : 1050); return () => clearTimeout(t); }, []);
   return (
     <button className="m-next" onClick={go}>
       {pic && <Photo pic={{ ...pic, name: "", more: undefined }} />}
-      <span><small>{of === 1 ? "" : at === of - 1 ? "Last round" : `Round ${at + 1} of ${of}`}</small><strong>{name}</strong><em>{at && at === of - 1 ? "Your favourites. One winner." : line}</em></span>
+      <span><small>{of === 1 ? "" : at === of - 1 ? "Last round" : `Round ${at + 1} of ${of}`}</small><strong>{name}</strong><em>{last ? "Your favourites. One winner." : line}</em></span>
     </button>
   );
 }
@@ -117,7 +117,7 @@ function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () 
           {saved ? <Share result={saved} /> : set.id === "mine" ? <Link className="a-btn" href="/create">Get a link</Link> : <button className="a-btn" disabled={!failed} onClick={() => void save(rounds)}>{failed ? "Not saved. Try again" : "Share"}</button>}
           <button className="a-btn quiet" onClick={again}>Again</button><Link className="a-btn quiet" href="/">More</Link>
         </footer>
-      </> : !ready || !deal ? <Next key={at} at={at} of={mix.length} name={g.name} line={g.line} pic={at ? set.pics[best(rounds)] : set.pics[deal?.[0] ?? 0]} go={() => { play("swoosh"); setReady(true); }} />
+      </> : !ready || !deal ? <Next key={at} at={at} of={mix.length} name={g.name} line={g.line} last={at > 0 && at === mix.length - 1 && crowns(g.id)} pic={at ? set.pics[best(rounds)] : set.pics[deal?.[0] ?? 0]} go={() => { play("swoosh"); setReady(true); }} />
         : <Game key={at} pics={deal.map((k) => set.pics[k])} fixed={!!vs} end={(rows, dealt) => {
           const place = new Map(set.pics.map((p, k) => [p.src, k]));
           const all: Round[] = [...rounds, { game: g.id, deal: dealt?.map((p) => place.get(p.src)!) ?? deal, outcome: rows.map(([p, v]): [number, number] => [place.get(p.src)!, v]) }];

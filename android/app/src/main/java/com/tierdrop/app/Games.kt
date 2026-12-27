@@ -6,25 +6,60 @@ import kotlin.math.sign
 import kotlinx.serialization.Serializable
 
 /** What the second number of an outcome says. */
-enum class Means { Place, Fate, Price, Tier, Streak }
+enum class Means { Place, Mark, Price, Tier, Streak }
+
+/** Something that can happen to someone. [worth] is how much that says they're liked, from 0 to 1. */
+class Mark(val label: String, val color: Long, val worth: Double)
+
+private const val PINK = 0xFFFF3D7F
+private const val GOLD = 0xFFFFC53D
+private const val GREY = 0xFF5B6078
+private const val GREEN = 0xFF1F9D55
+private const val ORANGE = 0xFFFF9A3D
+private const val PURPLE = 0xFF7C4DFF
+
+/** For "Who would…?". Results remember which one by its place, so only ever add at the end, and on the website too. */
+val ASKS = listOf(
+    "survive a zombie apocalypse" to "Survivor", "get you into trouble" to "Trouble", "win in a fight" to "Fighter", "steal your fries" to "Fry thief", "secretly run the world" to "Boss",
+    "cry at the end of a film" to "Softie", "be living a double life" to "Spy", "make the best villain" to "Villain", "be your best friend" to "Bestie", "ghost you" to "Ghost",
+)
+/** Which question comes first. It follows from who's in it, so two friends who are dealt the same get the same questions. */
+fun askFrom(pics: List<Pic>) = pics.map { it.src }.sorted().joinToString("").fold(0) { sum, c -> (sum * 31 + c.code) % 9973 } % ASKS.size
+val WHEEL = listOf("Soulmate", "Roommate", "Nemesis")
 
 /** The same games as on the website, in web/lib/games.ts. [round] and [alone] are how many it gets in a mix, and on its own. */
-enum class Game(val id: String, val title: String, val line: String, val min: Int, val means: Means, val round: Int, val alone: Int) {
-    Knockout("knockout", "Knockout", "Two in, one stays. Down to a winner.", 4, Means.Place, 8, 16),
-    Fmk("fmk", "Fuck, Marry, Kill", "Three at a time. No skipping.", 3, Means.Fate, 6, 15),
-    Team("team", "$15 team", "Fifteen dollars. Big names, or a crowd?", 10, Means.Price, 15, 20),
-    Last("last", "Last one standing", "Send them home, one at a time.", 5, Means.Place, 9, 9),
-    Rank("rank", "Rank them", "Best to worst. Move them as often as you like.", 5, Means.Place, 5, 10),
-    Mini("mini", "Mini tier list", "S to D. Defend your choices.", 5, Means.Tier, 8, 8),
-    King("king", "King of the hill", "The winner stays. How long can they last?", 4, Means.Streak, 8, 20);
+enum class Game(val id: String, val title: String, val line: String, val min: Int, val means: Means, val round: Int, val alone: Int, val marks: List<Mark> = emptyList()) {
+    Knockout("knockout", "Knockout", "Two in, one stays. Down to a winner.", 4, Means.Place, 4, 8),
+    Fmk("fmk", "Fuck, Marry, Kill", "Three people. No skipping.", 3, Means.Mark, 3, 9, listOf(Mark("Fuck", PINK, .9), Mark("Marry", GOLD, 1.0), Mark("Kill", GREY, .0))),
+    Smash("smash", "Smash or pass", "Swipe right, or don't.", 4, Means.Mark, 5, 12, listOf(Mark("Smash", PINK, .95), Mark("Pass", GREY, .1))),
+    Save("save", "Save one", "Four of them. Three seconds.", 4, Means.Mark, 12, 20, listOf(Mark("Saved", GREEN, .95))),
+    Likely("likely", "Who would…?", "Trust your gut.", 4, Means.Mark, 12, 20, ASKS.map { Mark(it.second, PURPLE, .5) }),
+    Last("last", "Who leaves?", "Half of them have to go.", 4, Means.Place, 6, 9),
+    Wheel("wheel", "Stop the wheel", "Luck picks your soulmate.", 4, Means.Mark, 9, 9, WHEEL.zip(listOf(PINK, PURPLE, GREY)) { name, color -> Mark(name, color, .5) }),
+    Rated("rated", "Overrated?", "Or underrated? Say it.", 4, Means.Mark, 4, 10, listOf(Mark("Underrated", GREEN, .8), Mark("Overrated", ORANGE, .2))),
+    Team("team", "$15 team", "Fifteen dollars. Big names, or a crowd?", 10, Means.Price, 10, 15),
+    Rank("rank", "Rank them", "Best to worst. Move them as often as you like.", 4, Means.Place, 4, 8),
+    Mini("mini", "Mini tier list", "S to D. Defend your choices.", 5, Means.Tier, 5, 8),
+    King("king", "King of the hill", "The winner stays. How long can they last?", 4, Means.Streak, 5, 10);
 
-    /** Whether it ends with a winner. */
-    val crowns get() = means == Means.Place || means == Means.Streak
+    /** Whether it ends with one winner, who comes first in the outcome. */
+    val crowns get() = this == Knockout || this == Rank || this == King
+
+    /** What to write on someone, and its colour. [at] is where they are in the outcome. */
+    fun mark(v: Int, at: Int): Pair<String, Long?> = when {
+        marks.isNotEmpty() -> marks[v].label to marks[v].color
+        // Old results have places here. The first one stayed then, too.
+        this == Last -> if (v == 1) "Stays" to GREEN else "Out" to GREY
+        means == Means.Price -> "$$v" to GREEN
+        means == Means.Streak -> "$v in a row" to null
+        else -> (if (this == Knockout && at > 1) "3–4" else "$v") to null
+    }
+    /** How many photos next to each other when showing an outcome. */
+    fun across(n: Int) = when (this) { Rated -> 2; Fmk, Last, Likely, Wheel, Save -> 3; else -> if (n > 5) minOf(5, (n + 1) / 2) else n }
 
     companion object { fun of(id: String?) = entries.find { it.id == id } }
 }
 
-val FATES = listOf("Fuck", "Marry", "Kill")
 val TIERS = listOf("S", "A", "B", "C", "D")
 
 /** src is a path on the website, or a file on this phone. at is what to keep in view when cropping, like "50% 25%".
@@ -70,7 +105,7 @@ fun alike(game: Game, a: List<List<Int>>, b: List<List<Int>>): Int {
     val both = a.filter { it[0] in theirs }
     if (game == Game.Team) return (200f * both.size / (a.size + b.size)).roundToInt()
     if (both.isEmpty()) return 0
-    if (game == Game.Fmk) return (100f * both.count { theirs[it[0]] == it[1] } / both.size).roundToInt()
+    if (game.marks.isNotEmpty() || game == Game.Last) return (100f * both.count { theirs[it[0]] == it[1] } / a.size).roundToInt()
     // Of every two, how often they're the same way round. Being in the same tier for one and not the other counts half.
     var same = 0f
     var all = 0

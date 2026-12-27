@@ -39,7 +39,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.tierdrop.app.FATES
 import com.tierdrop.app.Game
 import com.tierdrop.app.Means
 import com.tierdrop.app.Pic
@@ -88,8 +87,8 @@ fun Winner(pic: Pic, title: String, extra: @Composable ColumnScope.() -> Unit = 
 @Composable
 private fun Recap(set: PhotoSet, r: Round, game: Game) {
     val tiles = r.outcome.mapIndexed { at, (k, v) ->
-        val label = when (game.means) { Means.Price -> "$$v"; Means.Fate -> FATES[v]; Means.Streak -> "$v in a row"; else -> if (game == Game.Knockout && at > 1) "3–4" else "$v" }
-        Tile(set.pics[k], label, when (game.means) { Means.Fate -> C.fates[v]; Means.Price -> C.money; else -> C.shade }, r.crowd.getOrNull(at))
+        val (label, color) = game.mark(v, at)
+        Tile(set.pics[k], label, color?.let { Color(it) } ?: C.shade, r.crowd.getOrNull(at))
     }
     if (game.means == Means.Tier) for (t in TIERS.indices) Row(Modifier.height(80.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.sheet).padding(end = 5.dp), Arrangement.spacedBy(5.dp)) {
         Box(Modifier.width(46.dp).fillMaxHeight().background(C.tiers[t]), Alignment.Center) { Words(TIERS[t], size = 26, color = C.ink) }
@@ -97,7 +96,7 @@ private fun Recap(set: PhotoSet, r: Round, game: Game) {
             Photo(x.pic, Modifier.fillMaxSize(), 0)
             if (x.crowd != null) Pill("${x.crowd}%", Modifier.align(Alignment.BottomCenter).padding(4.dp), Color.White, 11)
         }
-    } else for (row in tiles.chunked(if (game == Game.Fmk) 3 else if (tiles.size > 5) minOf(5, (tiles.size + 1) / 2) else 5)) Tiles(row, Modifier.fillMaxWidth().height(124.dp), if (row.size > 4) 0 else 12)
+    } else for (row in tiles.chunked(game.across(tiles.size))) Tiles(row, Modifier.fillMaxWidth().height(124.dp), if (row.size > 4) 0 else 12)
 }
 
 /** The end of a mix: who won, and how it came to that. Others see the same when they open a shared one, and then [name] says whose it is. */

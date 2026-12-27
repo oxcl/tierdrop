@@ -31,6 +31,7 @@ fun sizeOf(game: Game, n: Int, alone: Boolean): Int {
     return when (game) {
         Game.Knockout -> 1 shl floor(log2(most.toFloat())).toInt()
         Game.Fmk -> most - most % 3
+        Game.Save, Game.Likely -> most - most % 4
         Game.Team -> most - most % 5
         else -> most
     }
@@ -40,27 +41,27 @@ fun sizeOf(game: Game, n: Int, alone: Boolean): Int {
 fun surprise(n: Int): List<Game> {
     val can = Game.entries.filter { it.min <= n }.shuffled()
     val last = can.first { it.crowns }
-    return (can - last).take(3) + last
+    return (can - last).take(4) + last
 }
 
-/** How much someone was liked, from 0 to 1, over all the rounds they were in. */
-private fun liking(rounds: List<Round>): Map<Int, Double> {
-    val all = HashMap<Int, MutableList<Double>>()
-    for (r in rounds) {
-        val how = r.outcome.associate { it[0] to it[1] }
-        for (k in r.deal) {
-            val v = how[k]
-            all.getOrPut(k, ::mutableListOf) += if (v == null) .25 else when (r.kind?.means) {
-                Means.Place -> 1 - (v - 1.0) / r.deal.size
-                Means.Streak -> if (r.outcome[0][0] == k) 1.0 else min(.9, .4 + v.toDouble() / r.deal.size)
-                Means.Fate -> listOf(.9, 1.0, .0)[v]
-                Means.Tier -> 1 - v / 4.0
-                Means.Price, null -> .8
-            }
-        }
+/** How much a round says someone was liked, from 0 to 1. */
+private fun worth(r: Round, k: Int): Double {
+    val v = r.outcome.find { it[0] == k }?.get(1)
+    val g = r.kind
+    return when {
+        // Luck and silly questions say nothing about it.
+        v == null -> if (g == Game.Likely || g == Game.Wheel) .5 else .25
+        g == null -> .5
+        g.marks.isNotEmpty() -> g.marks[v].worth
+        g == Game.Last -> if (v == 1) .9 else .1
+        g.means == Means.Tier -> 1 - v / 4.0
+        g.means == Means.Price -> .8
+        g.means == Means.Place -> 1 - (v - 1.0) / r.deal.size
+        else -> if (r.outcome[0][0] == k) 1.0 else min(.9, .4 + v.toDouble() / r.deal.size)
     }
-    return all.mapValues { it.value.average() }
 }
+/** The same over all the rounds someone was in. */
+private fun liking(rounds: List<Round>): Map<Int, Double> = rounds.flatMap { r -> r.deal.map { it to worth(r, it) } }.groupBy({ it.first }, { it.second }).mapValues { it.value.average() }
 
 /** Who plays the next round. New faces first, but the last round is between the favourites so far. */
 fun nextDeal(game: Game, n: Int, before: List<Round>, mix: Int): List<Int> {
@@ -69,12 +70,12 @@ fun nextDeal(game: Game, n: Int, before: List<Round>, mix: Int): List<Int> {
     return (0 until n).shuffled().sortedByDescending { liked[it] ?: if (last) .5 else 2.0 }.take(sizeOf(game, n, mix == 1)).shuffled()
 }
 
-/** Who came out on top: the winner of the last round. If that round has none, whoever was liked best overall. */
+/** Who came out on top: the winner of the last round. If several did well in it, whoever was liked best overall. */
 fun best(rounds: List<Round>): Int {
     val last = rounds.last()
     if (last.kind?.crowns == true) return last.outcome[0][0]
     val liked = liking(rounds)
-    return last.outcome.map { it[0] }.maxBy { liked.getValue(it) }
+    return last.outcome.map { it[0] }.maxBy { worth(last, it) * 10 + liked.getValue(it) }
 }
 
 /** How alike two people were over the same rounds, 0 to 100. */

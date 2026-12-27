@@ -34,8 +34,8 @@ class GamesTest {
         assertEquals(emptySet<Int>(), first.toSet() intersect second.toSet())
         val two = Round("mini", second, second.mapIndexed { at, k -> listOf(k, if (at < 4) 0 else 4) })
         val last = nextDeal(Game.Knockout, 20, listOf(one, two), 3)
-        assertEquals(8, last.size)
-        assertEquals(true, last.containsAll(second.take(4)))
+        assertEquals(listOf(3, 5, 4), listOf(first.size, second.size, last.size))
+        assertEquals(true, last.all { it == first[1] || it in second.take(4) })
         assertEquals(false, last.any { it in first.filterIndexed { at, _ -> at % 3 == 2 } })
         assertEquals(100, together(listOf(one, two), listOf(one, two)))
         assertEquals(second[0], best(listOf(two)))
@@ -53,5 +53,14 @@ class GamesTest {
         go.ended(listOf(go.pics[0] to 1), go.pics)
         assertEquals(listOf(Game.King, false, false), listOf(go.game, go.ready, go.over))
         for (n in listOf(4, 5, 9, 10, 64)) assertEquals(true, surprise(n).let { it.last().crowns && it.all { g -> g.min <= n } && it.size > 1 })
+    }
+
+    @Test fun quickGames() {
+        // The website works out the same number for these, in web/test/api.test.ts.
+        assertEquals(3, askFrom(listOf("/b.webp", "/a.webp", "/c.webp", "/d.webp").map { Pic("", it) }))
+        for (g in Game.entries) for (n in g.min..64) assertEquals("$g $n", true, sizeOf(g, n, false).let { it in 3..12 && it <= n })
+        val swiped = Round("smash", listOf(0, 1, 2, 3), o(2 to 0, 0 to 1, 1 to 0, 3 to 0))
+        assertEquals(1, best(listOf(swiped, Round("last", listOf(0, 1, 2, 3), o(0 to 1, 1 to 1, 2 to 2, 3 to 2)))))
+        assertEquals("Stays", Game.Last.mark(1, 0).first)
     }
 }

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { type GameId, type Outcome, type Shared, counted, fits } from "../lib/games.ts";
+import { type GameId, type Outcome, type Shared, counted, everyone, fits } from "../lib/games.ts";
 import { MOST_ROUNDS, type Round, best, cleanMix } from "../lib/mix.ts";
 import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
 import { batch, q } from "./db.ts";
@@ -255,7 +255,7 @@ export async function getResult(id: string): Promise<Shared | null> {
         const slot = same.get(k);
         if (slot === undefined || (same.size === 1 && at > 0)) return null;
         // Not everyone gets dealt everyone. With tiers and fates it's known who did, otherwise it's out of all games.
-        return part(n(game, k, slot), ["fmk", "mini"].includes(game) ? n(game, k) : n(game, -1));
+        return part(n(game, k, slot), everyone(game) ? n(game, k) : n(game, -1));
       }) };
     }),
   };

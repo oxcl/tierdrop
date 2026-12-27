@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { api } from "@/lib/api";
-import { FATE, type Shared, TIERS, alike, gameOf } from "@/lib/games";
+import { type Shared, TIERS, across, alike, gameOf, markOf } from "@/lib/games";
 import { type Round, together } from "@/lib/mix";
 import { useSite } from "@/lib/router";
 import { play } from "@/lib/sound";
@@ -21,12 +21,9 @@ function Recap({ set, round: r }: { set: PhotoSet; round: Round & { crowd?: (num
   const g = gameOf(r.game)!;
   const pct = (k: number) => (r.crowd?.[k] == null ? null : `${r.crowd[k]}%`);
   if (g.means === "tier") return <div className="a-tiers">{TIERS.map(([tier, color], t) => <div key={tier}><b className="a-tier" style={{ background: color }}>{tier}</b>{r.outcome.map(([k, v], at) => v === t && <span key={k} className="a-card"><Photo pic={set.pics[k]} />{pct(at) && <u>{pct(at)}</u>}</span>)}</div>)}</div>;
-  const rows = r.outcome.map(([k, v], at) => ({
-    pic: set.pics[k], crowd: pct(at), color: g.means === "fate" ? FATE[v].color : g.means === "price" ? "#1f9d55" : undefined,
-    label: g.means === "price" ? `$${v}` : g.means === "fate" ? FATE[v].label : g.means === "streak" ? `${v} in a row` : r.game === "knockout" && at > 1 ? "3–4" : v,
-  }));
-  const across = g.means === "fate" ? 3 : rows.length > 5 ? Math.min(5, Math.ceil(rows.length / 2)) : rows.length;
-  return <>{Array.from({ length: Math.ceil(rows.length / across) }, (_, y) => <Strip key={y} rows={rows.slice(y * across, (y + 1) * across)} />)}</>;
+  const rows = r.outcome.map(([k, v], at) => ({ pic: set.pics[k], crowd: pct(at), ...markOf(r.game, v, at) }));
+  const wide = across(r.game, rows.length);
+  return <>{Array.from({ length: Math.ceil(rows.length / wide) }, (_, y) => <Strip key={y} rows={rows.slice(y * wide, (y + 1) * wide)} />)}</>;
 }
 
 /** The end of a mix: who won, and how it came to that. Others see the same when they open a shared one, and then `name` says whose it is. */
@@ -37,7 +34,7 @@ export function Finale({ set, rounds, top, share, name, vs }: { set: PhotoSet; r
     <div className="a-fin">
       <b className="m-title">{set.title}</b>
       <Winner pic={set.pics[top]} title={`${whose(name)} number one`}>
-        {vs ? <p className="a-versus">{same}% the same as {vs.name === "Guest" ? "your friend" : vs.name}{same === 100 ? ". Scary." : ""}{vs.best === top ? ` ${same === 100 ? "" : ". Same winner!"}` : ` · ${them} picked ${set.pics[vs.best].name || "someone else"}`}</p>
+        {vs ? <p className="a-versus">{same}% the same as {vs.name === "Guest" ? "your friend" : vs.name}{same === 100 ? ". Scary." : ""}{same === 100 ? "" : vs.best === top ? ". Same winner!" : ` · ${them} picked ${set.pics[vs.best].name || "someone else"}`}</p>
           : share != null && <p className="a-versus">{share < 10 ? `Hot take! Only ${share}% end up here` : `${share}% end up with the same one`}</p>}
       </Winner>
       <div className="a-recap">

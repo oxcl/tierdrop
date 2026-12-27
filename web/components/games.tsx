@@ -1,6 +1,6 @@
 import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GOLD, burst, jolt, middle } from "@/lib/fx";
-import { FATE, type GameId, TIERS } from "@/lib/games";
+import { GOLD, burst, jolt } from "@/lib/fx";
+import { ASKS, FATE, askFrom, type GameId, TIERS, WHEEL, gameOf } from "@/lib/games";
 import { shuffle } from "@/lib/mix";
 import { buzz, play } from "@/lib/sound";
 import type { Pic } from "@/lib/types";
@@ -178,7 +178,7 @@ function Rank({ pics, end }: Playing) {
     <div className="a-board" ref={box} {...bind}>
       <h2>{done ? "Happy with it? Move anything around." : "Where does this one go?"}</h2>
       <div className="a-hero" data-pic={show}><Photos key={show} pic={ten[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>
-      <div className="a-places">
+      <div className="a-places" style={{ gridTemplateColumns: `repeat(${Math.min(5, ten.length)}, 1fr)` }}>
         {ten.map((_, k) => {
           const p = put[k];
           return (
@@ -236,7 +236,7 @@ function Mini({ pics, end }: Playing) {
           </div>
         ))}
       </div>
-      <div className="a-tray" data-slot={TRAY}>
+      <div className={`a-tray ${some.length > 5 ? "" : "few"}`} data-slot={TRAY}>
         {hand.length ? some.map((_, k) => (hand.includes(k) ? card(k) : <span key={k} />))
           : <button className="a-btn" onClick={() => { play("win"); end(put.flatMap((t, tier) => t.map((k): Row => [some[k], tier]))); }}>Lock it in</button>}
       </div>
@@ -247,7 +247,7 @@ function Mini({ pics, end }: Playing) {
 
 /** Asks for one at a time. The last one standing has no say in it. */
 function Fmk({ pics, end }: Playing) {
-  const rounds = Math.min(5, Math.floor(pics.length / 3));
+  const rounds = Math.floor(pics.length / 3);
   const [all, setAll] = useState<number[][]>([]);
   // Who gets which fate, by place on the screen.
   const [who, setWho] = useState<(number | null)[]>([null, null, null]);
@@ -276,7 +276,7 @@ function Fmk({ pics, end }: Playing) {
         if (next.length < rounds) { play("swoosh"); setAll(next); setWho([null, null, null]); return; }
         play("win");
         end(next.flatMap((w, r) => w.map((k, f): Row => [pics[r * 3 + k], f])));
-      }}>{done ? (all.length + 1 < rounds ? "Next three" : "Done") : `${all.length + 1} of ${rounds}`}</button>
+      }}>{done ? (all.length + 1 < rounds ? "Next three" : "Done") : rounds > 1 ? `${all.length + 1} of ${rounds}` : "One each"}</button>
     </div>
   );
 }
@@ -310,43 +310,166 @@ function Team({ pics, end, fixed }: Playing) {
   );
 }
 
-/** Nobody moves: whoever goes falls off the screen and leaves their number behind. */
+/** Nobody moves: whoever goes falls off the screen. It's over once half of them are out. */
 function Last({ pics, end }: Playing) {
-  const nine = pics.slice(0, 9);
+  const goers = Math.floor(pics.length / 2);
   const [out, setOut] = useState<number[]>([]);
-  const [zoom, setZoom] = useState<{ pic: Pic; from: DOMRect } | null>(null);
-  const cells = useRef<(HTMLButtonElement | null)[]>([]);
-  const left = nine.length - out.length;
-  const over = left === 1;
-  const last = nine.findIndex((_, k) => !out.includes(k));
+  const left = goers - out.length;
   useEffect(() => {
-    if (!over) return;
-    // The last one falls first, then the survivor grows from where they stood.
-    const a = setTimeout(() => { play("win"); buzz([20, 40, 60]); burst(GOLD, 2.4, middle(cells.current[last]!)); setZoom({ pic: nine[last], from: cells.current[last]!.getBoundingClientRect() }); }, 480);
-    const b = setTimeout(() => end([[nine[last], 1], ...[...out].reverse().map((x, n): Row => [nine[x], n + 2])]), 1080);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, [over]);
+    if (left) return;
+    play("hot"); buzz([20, 40, 60]); burst(GOLD, 2, { x: innerWidth / 2, y: innerHeight / 2 });
+    const t = setTimeout(() => end([...pics.flatMap((p, k): Row[] => (out.includes(k) ? [] : [[p, 1]])), ...[...out].reverse().map((k): Row => [pics[k], 2])]), 850);
+    return () => clearTimeout(t);
+  }, [left]);
   return (
     <div className="a-last">
-      <h2>{over ? "And then there was one" : left === 2 ? "One has to go" : "Who leaves?"}<small>{out.length ? "Tap a number to bring them back" : "Tap someone to send them home"}</small></h2>
-      <div>
-        {nine.map((p, k) => {
-          const gone = out.indexOf(k);
+      <h2>{left ? "Who leaves?" : "They stay!"}<small>{left ? (left === 1 ? "One more has to go" : `${left} have to go`) : "The rest is history"}</small></h2>
+      <div style={{ gridTemplateColumns: `repeat(${pics.length > 6 ? 3 : 2}, 1fr)` }}>
+        {pics.map((p, k) => {
+          const gone = out.includes(k);
           return (
-            <button key={p.src} ref={(el) => { cells.current[k] = el; }} disabled={over} className={gone < 0 ? "" : "gone-home"} aria-label={gone < 0 ? p.name : `Bring back ${p.name}`} onClick={() => {
-              if (gone >= 0) { play("swoosh"); return setOut(out.filter((x) => x !== k)); }
-              play("drop", 0.7 + out.length * 0.05); buzz(20); burst(["#fff", "#9aa0b5"], 0.7);
+            <button key={p.src} disabled={!left} className={gone ? "gone-home" : left ? "" : "stays"} aria-label={gone ? `Bring back ${p.name}` : p.name} onClick={() => {
+              if (gone) { play("swoosh"); return setOut(out.filter((x) => x !== k)); }
+              play("drop", 0.7 + out.length * 0.08); buzz(20); burst(["#fff", "#9aa0b5"], 0.7);
               setOut([...out, k]);
             }}>
-              <strong>{gone < 0 ? "" : nine.length - gone}</strong>
+              <strong>{gone ? "Out" : ""}</strong>
               <Photo pic={p} className={k % 2 ? "right" : "left"} />
             </button>
           );
         })}
       </div>
-      {zoom && <div className="a-zoom" style={{ "--x": `${zoom.from.left}px`, "--y": `${zoom.from.top}px`, "--w": `${zoom.from.width}px`, "--h": `${zoom.from.height}px` } as CSSProperties}><Photo pic={{ ...zoom.pic, name: "" }} /></div>}
     </div>
   );
 }
 
-export const PLAY: Record<GameId, (p: Playing) => ReactNode> = { knockout: Knockout, fmk: Fmk, team: Team, last: Last, rank: Rank, mini: Mini, king: King };
+// --- quick ones ---------------------------------------------------------------------------------
+
+/** One at a time, thrown to the right or to the left. The two marks of the game say what that means: the first one is right. */
+const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
+  const marks = gameOf(game)!.marks!;
+  const [said, setSaid] = useState<number[]>([]);
+  const [x, setX] = useState(0);
+  const [off, setOff] = useState<number | null>(null);
+  const from = useRef<number | null>(null);
+  const n = said.length;
+  const say = (v: number) => {
+    if (off !== null) return;
+    play(v ? "swoosh" : "pick", 0.9 + n * 0.06); buzz(v ? 10 : 22);
+    burst([marks[v].color, "#fff"], v ? 0.6 : 1.3, { x: innerWidth * (v ? 0.2 : 0.8), y: innerHeight * 0.45 });
+    setOff(v);
+    setTimeout(() => {
+      const all = [...said, v];
+      if (all.length === pics.length) return end(all.map((v, k): Row => [pics[k], v]));
+      setSaid(all); setOff(null); setX(0);
+    }, 240);
+  };
+  const lean = off === null ? x : off ? -innerWidth * 1.2 : innerWidth * 1.2;
+  const mark = off ?? (x > 40 ? 0 : x < -40 ? 1 : null);
+  return (
+    <div className="a-swipe">
+      <div onPointerDown={(e) => { from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (from.current !== null && off === null) setX(e.clientX - from.current); }}
+        onPointerUp={() => { from.current = null; if (Math.abs(x) > 80) say(x > 0 ? 0 : 1); else setX(0); }} onPointerCancel={() => { from.current = null; setX(0); }}>
+        {pics.slice(n, n + 2).reverse().map((p) => {
+          const top = p === pics[n];
+          return <div key={p.src} className="a-throw" style={top ? { transform: `translateX(${lean}px) rotate(${lean / 22}deg)`, transition: from.current === null ? "transform .24s cubic-bezier(.3, .6, .6, 1)" : "none" } : { transform: `scale(${off === null ? 0.94 : 1})` }}>
+            <Photo pic={p} />{top && mark !== null && <i style={{ background: marks[mark].color }} className={mark ? "no" : ""}>{marks[mark].label}</i>}
+          </div>;
+        })}
+        <em>{n + 1} of {pics.length}</em>
+      </div>
+      <div className="row">{[1, 0].map((v) => <button key={v} className="a-btn" style={{ background: marks[v].color }} onClick={() => say(v)}>{marks[v].label}</button>)}</div>
+    </div>
+  );
+};
+
+/** Four at a time, one tap. With `seconds`, whoever takes too long gets a random one. */
+function Four({ pics, end, ask, value, seconds }: { pics: Pic[]; end: End; ask: (round: number) => ReactNode; value: (round: number) => number; seconds?: number }) {
+  const [got, setGot] = useState<number[]>([]);
+  const [won, setWon] = useState<number | null>(null);
+  const [late, setLate] = useState(false);
+  const round = got.length;
+  const four = pics.slice(round * 4, round * 4 + 4);
+  const pick = (k: number, slow = false) => {
+    if (won !== null) return;
+    play(slow ? "slow" : "pick", 1 + round * 0.1); buzz(slow ? [40, 40, 40] : 22);
+    if (!slow) burst(["#fff", "#ffc53d", "#ff3d7f"], 1.4);
+    setLate(slow); setWon(k);
+  };
+  useEffect(() => {
+    if (won !== null) {
+      const t = setTimeout(() => {
+        const all = [...got, round * 4 + won];
+        if ((round + 2) * 4 > pics.length) return end(all.map((k, r): Row => [pics[k], value(r)]));
+        setGot(all); setWon(null); setLate(false);
+      }, 700);
+      return () => clearTimeout(t);
+    }
+    if (!seconds) return;
+    const ticks = [1, 2].map((s) => setTimeout(() => play("tick", 1 + s * 0.2), (seconds - s) * 1000));
+    const t = setTimeout(() => pick(Math.floor(Math.random() * 4), true), seconds * 1000);
+    return () => { clearTimeout(t); ticks.forEach(clearTimeout); };
+  }, [won, round]);
+  return (
+    <div className="a-four">
+      <h2 key={`${round}${late}`}>{late ? "Too slow! Luck saved one" : ask(round)}</h2>
+      <u>{seconds && <s key={round} style={{ animationDuration: `${seconds}s`, animationPlayState: won === null ? "running" : "paused" }} />}</u>
+      <div>{four.map((p, k) => <button key={p.src} className={won === null ? "" : won === k ? "a-kept" : "gone-home"} disabled={won !== null} style={{ animationDelay: won === null ? `${k * 50}ms` : undefined }} onClick={() => pick(k)}><Photo pic={p} className={k % 2 ? "right" : "left"} /></button>)}</div>
+    </div>
+  );
+}
+const Save = ({ pics, end }: Playing) => <Four pics={pics} end={end} seconds={3} ask={(r) => (r ? "And now?" : "Save one!")} value={() => 0} />;
+function Likely({ pics, end }: Playing) {
+  const [start] = useState(() => askFrom(pics));
+  const at = (r: number) => (start + r) % ASKS.length;
+  return <Four pics={pics} end={end} ask={(r) => <>Who would <b>{ASKS[at(r)][0]}</b>?</>} value={at} />;
+}
+
+/** Faces fly by until it's tapped. Then it slows down, and whoever it stops at is the one. */
+function Wheel({ pics, end }: Playing) {
+  const [won, setWon] = useState<number[]>([]);
+  const [at, setAt] = useState(0);
+  const [state, setState] = useState<"spin" | "slow" | "stop">("spin");
+  const left = pics.map((_, k) => k).filter((k) => !won.includes(k));
+  const on = left[at % left.length];
+  const role = won.length;
+  useEffect(() => {
+    if (state !== "spin") return;
+    const t = setInterval(() => setAt((x) => x + 1), 75);
+    return () => clearInterval(t);
+  }, [state]);
+  useEffect(() => {
+    if (state !== "slow") return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let wait = 0;
+    for (const step of [90, 120, 170, 240, 330]) timers.push(setTimeout(() => { play("tick"); setAt((x) => x + 1); }, (wait += step)));
+    timers.push(setTimeout(() => setState("stop"), wait + 260));
+    return () => timers.forEach(clearTimeout);
+  }, [state]);
+  useEffect(() => {
+    if (state !== "stop") return;
+    play("hot"); buzz([20, 30, 60]); burst(GOLD, 2.2, { x: innerWidth / 2, y: innerHeight * 0.4 });
+    const t = setTimeout(() => {
+      const all = [...won, on];
+      if (all.length === WHEEL.length) return end(all.map((k, r): Row => [pics[k], r]));
+      setWon(all); setState("spin");
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [state]);
+  const marks = gameOf("wheel")!.marks!;
+  return (
+    <div className="a-wheel">
+      <h2 key={role}>Your <b>{WHEEL[role].toLowerCase()}</b> is…</h2>
+      <button disabled={state !== "spin"} aria-label="Stop" className={state} onClick={() => { play("tap"); buzz(15); setState("slow"); }}>
+        {pics.map((p, k) => <span key={p.src} hidden={k !== on}><Photo pic={p} /></span>)}
+        {state === "stop" && <i style={{ background: marks[role].color }}>{WHEEL[role]}</i>}
+      </button>
+      <div>{WHEEL.map((name, r) => <span key={name}>{won[r] !== undefined ? <><Photo pic={{ ...pics[won[r]], name: "" }} /><i style={{ background: marks[r].color }}>{name}</i></> : <small>{name}</small>}</span>)}</div>
+      <p className="a-btn" aria-hidden="true">{state === "spin" ? "Tap to stop" : state === "slow" ? "Wait for it…" : "There you go"}</p>
+    </div>
+  );
+}
+
+export const PLAY: Record<GameId, (p: Playing) => ReactNode> = {
+  knockout: Knockout, fmk: Fmk, smash: swiper("smash"), save: Save, likely: Likely, last: Last, wheel: Wheel, rated: swiper("rated"), team: Team, rank: Rank, mini: Mini, king: King,
+};

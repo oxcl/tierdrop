@@ -1,6 +1,6 @@
 import { ImageResponse } from "takumi-js/response";
 import type { ReactNode } from "react";
-import { FATE, type Shared, TIERS, gameOf } from "../lib/games.ts";
+import { type Shared, across, gameOf, markOf } from "../lib/games.ts";
 import type { Round } from "../lib/mix.ts";
 import type { PhotoSet, Pic, Shot } from "../lib/types.ts";
 import { cache } from "./db.ts";
@@ -16,7 +16,7 @@ const bytes = async (env: Env, path: string): Promise<ArrayBuffer | null> => {
 /** Drawing is the most work the site does, so each picture is drawn once and kept. `says` is whatever could still change about it. */
 async function kept(req: Request, ctx: ExecutionContext, says: string, draw: () => Promise<ArrayBuffer>) {
   const { origin, pathname } = new URL(req.url);
-  const key = `${origin}${pathname}?${new URLSearchParams({ look: "3", says })}`;
+  const key = `${origin}${pathname}?${new URLSearchParams({ look: "4", says })}`;
   const hit = await cache().match(key);
   if (hit) return hit;
   const res = new Response(await draw(), { headers: { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=86400" } });
@@ -37,20 +37,14 @@ const Photo = ({ pic, w, h, r = 0, label, color, name }: { pic: Pic; w: number; 
   <div style={{ display: "flex", position: "relative", width: w, height: h, borderRadius: r, overflow: "hidden", background: "#000", flexShrink: 0 }}>
     <img src={pic.src} width={w} height={h} style={{ width: w, height: h, objectFit: pic.wide ? "contain" : "cover", objectPosition: pic.wide ? "50% 50%" : (pic.at ?? "50% 25%") }} />
     {!!name && !!pic.name && <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, padding: `${name * 2}px 8px ${name * 0.5}px`, justifyContent: "center", textAlign: "center", fontSize: name, lineHeight: 1.05, backgroundImage: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.85))" }}>{pic.name}</div>}
-    {label && <div style={{ display: "flex", position: "absolute", left: 8, top: 8, padding: "2px 16px 5px", borderRadius: 40, background: color ?? "rgba(0,0,0,.7)", color: !color || ["#ff3d7f", "#5b6078", "#1f9d55"].includes(color) ? "#fff" : "#20253a", fontSize: 28 }}>{label}</div>}
+    {label && <div style={{ display: "flex", position: "absolute", left: 8, top: 8, padding: "2px 16px 5px", borderRadius: 40, background: color ?? "rgba(0,0,0,.7)", color: !color || ["#ff3d7f", "#5b6078", "#1f9d55", "#7c4dff"].includes(color) ? "#fff" : "#20253a", fontSize: 28 }}>{label}</div>}
   </div>
 );
 
 /** The best of a round in a few photos, with what happened to them. */
-function gist(r: Round, most: number): { k: number; label: string; color?: string }[] {
-  const { means } = gameOf(r.game)!;
-  return r.outcome.slice(0, most).map(([k, v]) => ({
-    k, label: means === "price" ? `$${v}` : means === "fate" ? FATE[v].label : means === "tier" ? TIERS[v][0] : means === "streak" ? `${v} in a row` : `${v}`,
-    color: means === "price" ? "#1f9d55" : means === "fate" ? FATE[v].color : means === "tier" ? TIERS[v][1] : undefined,
-  }));
-}
+const gist = (r: Round, most: number) => r.outcome.slice(0, most).map(([k, v], at) => ({ k, ...markOf(r.game, v, at) }));
 const Gist = ({ r, round, w, h, most }: { r: Shared; round: Round; w: number; h: number; most: number }) => {
-  const all = gist(round, round.game === "fmk" ? 3 : most);
+  const all = gist(round, Math.min(most, Math.max(3, across(round.game, 5))));
   return (
     <div style={{ display: "flex", flexDirection: "column", width: w, gap: 6 }}>
       <div style={{ display: "flex", fontSize: 28, opacity: 0.8, height: 36 }}>{gameOf(round.game)!.name}</div>

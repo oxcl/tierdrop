@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.tierdrop.app.FATES
 import com.tierdrop.app.Game
 import com.tierdrop.app.Pic
 import com.tierdrop.app.Sounds
@@ -96,6 +95,10 @@ fun Playing(game: Game, d: Deal) = when (game) {
     Game.Fmk -> Fmk(d)
     Game.Team -> Team(d)
     Game.Last -> Last(d)
+    Game.Smash, Game.Rated -> Swipe(d, game)
+    Game.Save -> Save(d)
+    Game.Likely -> Likely(d)
+    Game.Wheel -> Wheel(d)
     Game.Rank -> Rank(d)
     Game.Mini -> Mini(d)
     Game.King -> King(d)
@@ -103,11 +106,11 @@ fun Playing(game: Game, d: Deal) = when (game) {
 
 /** Room for a game that isn't edge to edge: below the title bar, above the phone's own buttons, and not too wide. */
 @Composable
-private fun Table(content: @Composable BoxScope.() -> Unit) =
+internal fun Table(content: @Composable BoxScope.() -> Unit) =
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 50.dp, bottom = 10.dp), Alignment.TopCenter) { Box(Modifier.widthIn(max = 640.dp).fillMaxSize(), content = content) }
 
 @Composable
-private fun Ask(text: String, small: String? = null, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun Ask(text: String, small: String? = null, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     Words(text, size = 21, align = TextAlign.Center, lines = 2)
     if (small != null) Words(small, size = 14, color = C.faint, align = TextAlign.Center)
 }
@@ -319,7 +322,8 @@ private fun Rank(d: Deal) = Table {
         val (w, h) = constraints.maxWidth.toFloat() to constraints.maxHeight.toFloat()
         val (gap, top, foot) = Triple(6 * z, 36 * z, 60 * z)
         val rows = (ten.size + 4) / 5
-        val cell = Size((w - 4 * gap) / 5, h * if (rows > 1) .15f else .18f)
+        val cols = min(5, ten.size)
+        val cell = Size((w - (cols - 1) * gap) / cols, h * if (rows > 1) .15f else .18f)
         val places = List(ten.size) { k -> Rect(Offset(k % 5 * (cell.width + gap), h - foot - (rows - k / 5) * (cell.height + gap)), cell) }
         val hero = Rect(0f, top, w, places[0].top - gap)
         val ghost = Size(110 * z, 140 * z)
@@ -376,12 +380,15 @@ private fun Mini(d: Deal) = Table {
         val z = LocalDensity.current.density
         val (w, h) = constraints.maxWidth.toFloat() to constraints.maxHeight.toFloat()
         val (gap, top) = 5 * z to 38 * z
-        val tray = Rect(0f, h * .69f, w, h)
+        // Five fit in one row, which leaves more room for the tiers.
+        val few = some.size <= 5
+        val cols = if (few) 5 else 4
+        val tray = Rect(0f, h * if (few) .8f else .69f, w, h)
         val row = (tray.top - top - 5 * gap - 5 * z) / 5
         val tiers = List(5) { Rect(0f, top + it * (row + gap), w, top + it * (row + gap) + row) }
         val letter = 46 * z
-        val cell = Size((w - 3 * gap) / 4, (tray.height - gap) / 2)
-        val spots = List(some.size) { hidden -> Rect(Offset(hidden % 4 * (cell.width + gap), tray.top + hidden / 4 * (cell.height + gap)), cell) }
+        val cell = Size((w - (cols - 1) * gap) / cols, if (few) tray.height else (tray.height - gap) / 2)
+        val spots = List(some.size) { hidden -> Rect(Offset(hidden % cols * (cell.width + gap), tray.top + hidden / cols * (cell.height + gap)), cell) }
         val inside = row - 10 * z
         fun home(k: Int): Rect {
             val t = put.indexOfFirst { k in it }
@@ -429,7 +436,8 @@ private val DULL = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation
 /** Asks for one at a time. The last one standing has no say in it. */
 @Composable
 private fun Fmk(d: Deal) = Table {
-    val rounds = min(5, d.pics.size / 3)
+    val rounds = d.pics.size / 3
+    val fates = remember { Game.Fmk.marks.map { it.label } }
     var all by remember { mutableStateOf(emptyList<List<Int>>()) }
     /** Who gets which fate, by place on the screen. */
     var who by remember { mutableStateOf(listOf<Int?>(null, null, null)) }
@@ -447,7 +455,7 @@ private fun Fmk(d: Deal) = Table {
         who = next
     }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(3.dp)) {
-        key(all.size, asking) { Ask(if (done) "Tap anyone to change your mind" else "Who would you ${FATES[asking].lowercase()}?", modifier = Modifier.padding(bottom = 8.dp).pops(from = .8f)) }
+        key(all.size, asking) { Ask(if (done) "Tap anyone to change your mind" else "Who would you ${fates[asking].lowercase()}?", modifier = Modifier.padding(bottom = 8.dp).pops(from = .8f)) }
         for (k in 0..2) key(all.size, k) {
             val p = d.pics[all.size * 3 + k]
             val f = who.indexOf(k)
@@ -455,10 +463,10 @@ private fun Fmk(d: Deal) = Table {
             LaunchedEffect(Unit) { come.animateTo(0f, tween(450, k * 60, Out)) }
             Tap({ tap(k) }, Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationX = come.value * size.width }.clipToBounds(), p.name.ifEmpty { "Photo ${k + 1}" }, give = 1f) {
                 Photos(p, Modifier.fillMaxSize(), 22, filter = if (f == 2) GREY else null, dots = Alignment.TopEnd, left = true, low = 4.dp)
-                if (f >= 0) key(f) { Box(Modifier.align(Alignment.BottomEnd).padding(14.dp, 12.dp).pops(from = 2.2f, ms = 280).graphicsLayer { rotationZ = -5f }.clip(RoundedCornerShape(12.dp)).background(C.fates[f]).padding(18.dp, 5.dp)) { Words(FATES[f], size = 28, color = if (f == 1) C.ink else Color.White) } }
+                if (f >= 0) key(f) { Box(Modifier.align(Alignment.BottomEnd).padding(14.dp, 12.dp).pops(from = 2.2f, ms = 280).graphicsLayer { rotationZ = -5f }.clip(RoundedCornerShape(12.dp)).background(C.fates[f]).padding(18.dp, 5.dp)) { Words(fates[f], size = 28, color = if (f == 1) C.ink else Color.White) } }
             }
         }
-        Btn(if (!done) "${all.size + 1} of $rounds" else if (all.size + 1 < rounds) "Next three" else "Done", Modifier.padding(12.dp, 6.dp, 12.dp, 0.dp).fillMaxWidth(), enabled = done) {
+        Btn(if (!done) { if (rounds > 1) "${all.size + 1} of $rounds" else "One each" } else if (all.size + 1 < rounds) "Next three" else "Done", Modifier.padding(12.dp, 6.dp, 12.dp, 0.dp).fillMaxWidth(), enabled = done) {
             val next = all + listOf(who.map { it!! })
             if (next.size < rounds) { d.sounds.play("swoosh"); who = listOf(null, null, null); all = next }
             else d.end(next.flatMapIndexed { r, w -> w.mapIndexed { fate, k -> d.pics[r * 3 + k] to fate } }, d.pics)
@@ -507,54 +515,41 @@ private fun Team(d: Deal) = Table {
     }
 }
 
-private val Fall = CubicBezierEasing(.5f, 0f, .9f, .6f)
-/** Nobody moves: whoever goes falls off the screen and leaves their number behind. */
+internal val Fall = CubicBezierEasing(.5f, 0f, .9f, .6f)
+/** Nobody moves: whoever goes falls off the screen. It's over once half of them are out. */
 @Composable
-private fun Last(d: Deal) {
-    val nine = remember { d.pics.take(9) }
+private fun Last(d: Deal) = Table {
+    val all = d.pics
     val out = remember { mutableStateListOf<Int>() }
-    val cells = remember { HashMap<Int, Rect>() }
-    val left = nine.size - out.size
-    val over = left == 1
-    val last = nine.indices.first { it !in out }
-    val grow = remember { Animatable(0f) }
-    var zoom by remember { mutableStateOf(false) }
-    val z = LocalDensity.current.density
-    LaunchedEffect(over) {
-        if (!over) return@LaunchedEffect
-        // The last one falls first, then the survivor grows from where they stood.
-        delay(480)
-        zoom = true
-        d.sounds.buzz(20, 40, 60)
-        d.fx.burst(GOLD, 2.4f, cells.getValue(last).center / z)
-        grow.animateTo(1f, tween(560, easing = Out))
-        d.end(listOf(nine[last] to 1) + out.reversed().mapIndexed { n, k -> nine[k] to n + 2 }, d.pics)
+    val left = all.size / 2 - out.size
+    val wide = if (all.size > 6) 3 else 2
+    LaunchedEffect(left == 0) {
+        if (left > 0) return@LaunchedEffect
+        d.sounds.play("hot"); d.sounds.buzz(20, 40, 60)
+        d.fx.burst(GOLD, 2f, d.fx.middle)
+        delay(850)
+        d.end(all.filterIndexed { k, _ -> k !in out }.map { it to 1 } + out.reversed().map { all[it] to 2 }, all)
     }
-    Table {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(5.dp)) {
-            Ask(if (over) "And then there was one" else if (left == 2) "One has to go" else "Who leaves?", if (out.isEmpty()) "Tap someone to send them home" else "Tap a number to bring them back", Modifier.padding(bottom = 6.dp))
-            for (r in 0..nine.lastIndex / 3) Row(Modifier.weight(1f).zIndex(if (out.lastOrNull()?.div(3) == r) 2f else if (out.any { it / 3 == r }) 1f else 0f), Arrangement.spacedBy(5.dp)) {
-                for (k in r * 3 until r * 3 + 3) {
-                    if (k > nine.lastIndex) { Box(Modifier.weight(1f)); continue }
-                    val gone = out.indexOf(k)
-                    val p = nine[k]
-                    val fall by animateFloatAsState(if (gone >= 0) 1f else 0f, if (gone >= 0) tween(600, easing = Fall) else tween(380, easing = Out), label = "fall")
-                    Box(Modifier.weight(1f).fillMaxHeight().zIndex(if (gone >= 0) 1f else 0f).onGloballyPositioned { cells[k] = it.boundsInRoot() }) {
-                        Tap({
-                            if (over) return@Tap
-                            if (gone >= 0) { d.sounds.play("swoosh"); out.remove(k); return@Tap }
-                            d.sounds.play("drop", .7f + out.size * .05f); d.sounds.buzz(20); d.fx.burst(listOf(Color.White, Color(0xFF9AA0B5)), .7f)
-                            out.add(k)
-                        }, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)), if (gone >= 0) "Bring back ${p.name}" else p.name) { if (gone >= 0) Words("${nine.size - gone}", size = 34, color = Color(0x59FFFFFF)) }
-                        if (fall < 1f) Photo(p, Modifier.fillMaxSize().graphicsLayer { translationY = fall * 900 * z; rotationZ = fall * if (k % 2 == 0) -28f else 24f }.clip(RoundedCornerShape(12.dp)), 15)
-                    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(5.dp)) {
+        Ask(if (left > 0) "Who leaves?" else "They stay!", if (left > 1) "$left have to go" else if (left == 1) "One more has to go" else "The rest is history", Modifier.padding(bottom = 6.dp))
+        for (r in 0..all.lastIndex / wide) Row(Modifier.weight(1f).zIndex(if (out.lastOrNull()?.div(wide) == r) 2f else if (out.any { it / wide == r }) 1f else 0f), Arrangement.spacedBy(5.dp)) {
+            for (k in r * wide until (r + 1) * wide) {
+                if (k > all.lastIndex) { Box(Modifier.weight(1f)); continue }
+                val gone = k in out
+                val p = all[k]
+                val shape = RoundedCornerShape(12.dp)
+                val fall by animateFloatAsState(if (gone) 1f else 0f, if (gone) tween(600, easing = Fall) else tween(380, easing = Out), label = "fall")
+                Box(Modifier.weight(1f).fillMaxHeight().zIndex(if (gone) 1f else 0f)) {
+                    Tap({
+                        if (left == 0) return@Tap
+                        if (gone) { d.sounds.play("swoosh"); out.remove(k); return@Tap }
+                        d.sounds.play("drop", .7f + out.size * .08f); d.sounds.buzz(20); d.fx.burst(listOf(Color.White, Color(0xFF9AA0B5)), .7f)
+                        out.add(k)
+                    }, Modifier.fillMaxSize().clip(shape).background(Color(0x0DFFFFFF)), if (gone) "Bring back ${p.name}" else p.name) { if (gone) Words("Out", size = 30, color = Color(0x59FFFFFF)) }
+                    if (fall < 1f) Photo(p, Modifier.fillMaxSize().graphicsLayer { translationY = fall * 900 * density; rotationZ = fall * if (k % 2 == 0) -28f else 24f }.clip(shape), 17)
+                    if (left == 0 && !gone) Box(Modifier.fillMaxSize().pops(from = 1.1f).border(4.dp, C.gold, shape))
                 }
             }
         }
-    }
-    if (zoom) BoxWithConstraints(Modifier.fillMaxSize()) {
-        val from = cells.getValue(last)
-        val to = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        Box(Modifier.within { androidx.compose.ui.geometry.lerp(from, to, grow.value) }.clip(RoundedCornerShape((12 * (1 - grow.value)).dp))) { Photo(nine[last], Modifier.fillMaxSize(), 0) }
     }
 }

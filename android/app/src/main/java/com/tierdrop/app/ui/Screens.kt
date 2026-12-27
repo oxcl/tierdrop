@@ -243,14 +243,14 @@ private fun Page(title: String, leave: () -> Unit, content: @Composable ColumnSc
 private fun Next(g: Go, go: () -> Unit) {
     val at = g.rounds.size
     val last = at > 0 && at == g.games.lastIndex
-    LaunchedEffect(Unit) { delay(if (at > 0) 1900 else 1500); go() }
+    LaunchedEffect(Unit) { delay(if (at > 0) 1250 else 1050); go() }
     Tap(go, Modifier.fillMaxSize().background(C.bg), "Next: ${g.game.title}", give = 1f) {
         // Older phones can't blur, so it's mostly dark there.
         Photo((if (at > 0) g.set.pics[best(g.rounds)] else g.pics[0]).copy(wide = false), Modifier.fillMaxSize().blur(30.dp).graphicsLayer { alpha = .4f }, 0)
         Column(Modifier.padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
             if (g.games.size > 1) Words(if (last) "Last round" else "Round ${at + 1} of ${g.games.size}", Modifier.pops(), 18, C.gold)
             Words(g.game.title, Modifier.pops(80, 1.9f, 440), 54, align = TextAlign.Center)
-            Words(if (last) "Your favourites. One winner." else g.game.line, Modifier.pops(420, .9f), 18, C.faint, TextAlign.Center)
+            Words(if (last && g.game.crowns) "Your favourites. One winner." else g.game.line, Modifier.pops(420, .9f), 18, C.faint, TextAlign.Center)
         }
     }
 }
