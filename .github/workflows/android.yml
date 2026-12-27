@@ -54,7 +54,7 @@ jobs:
         run: >
           ./gradlew :app:testReleaseUnitTest :app:assembleRelease
           -Ptierdrop.onlyRelease -Ptierdrop.versionCode=${{ github.run_number }}
-          "-Dorg.gradle.jvmargs=-Xmx4g -XX:TieredStopAtLevel=1 -XX:+UseParallelGC"
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=512m -XX:+UseParallelGC"
 
       - name: Publish
         env:
