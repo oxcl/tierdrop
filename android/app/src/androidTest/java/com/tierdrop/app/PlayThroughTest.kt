@@ -62,16 +62,36 @@ class PlayThroughTest {
         return (m.stack.last() as Screen.Play).pics
     }
     /** The game is over, saved, and can be shared. */
-    private fun done(name: String) { wait(button("Share")); shot(name); assertTrue(has(button("Again"))) }
+    private fun done(name: String) { try { wait(button("Share")) } catch (e: Throwable) { shot("$name-stuck"); throw e };  shot(name); assertTrue(has(button("Again"))) }
+
+    private val open get() = (m.stack.last() as? Screen.Open)?.set
 
     @Test fun home() {
-        wait(hasContentDescription("Women"))
+        wait(hasText("Trending"))
+        ui.waitUntil(20_000) { m.feed.isNotEmpty() }
+        Thread.sleep(1500)
         shot("home")
-        all(button("Cars")).onFirst().performScrollTo()
-        tap("Cars")
-        ui.waitUntil(5_000) { m.set?.id == "cars" }
+        val list = all(hasScrollToNodeAction()).onFirst()
+        list.performScrollToNode(hasText("New"))
+        shot("home-2")
+        list.performScrollToNode(hasText("Everything"))
+        shot("home-3")
+        // A set opens with all its games, and going back leads to the front page again.
+        ui.runOnUiThread { m.show("cars") }
+        ui.waitUntil(5_000) { open?.id == "cars" }
+        Thread.sleep(700)
+        shot("set")
         all(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Tug of war"))
-        shot("home-cars")
+        shot("set-2")
+        all(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Knockout"))
+        tap("Knockout")
+        assertTrue(m.stack.last() is Screen.Play)
+        ui.runOnUiThread { m.back() }
+        ui.waitForIdle()
+        assertEquals("cars", open?.id)
+        ui.runOnUiThread { m.back() }
+        // Right where it was left.
+        wait(hasText("Everything"))
         ui.runOnUiThread { m.open(Screen.Credits) }
         wait(hasText("CC", substring = true))
     }
@@ -186,7 +206,7 @@ class PlayThroughTest {
         val pics = together(files.map { runBlocking { m.own.add(Uri.fromFile(it)) } })
         assertEquals(listOf("Star", 2), listOf(pics[0].name, pics[0].shots.size))
         ui.runOnUiThread { m.keep(PhotoSet(MINE, "My photos", pics = pics)) }
-        wait(hasText("Only on this phone"))
+        wait(hasText("Yours"))
         shot("own-home")
         ui.runOnUiThread { m.open(Screen.Create) }
         wait(button("Play now"))
@@ -197,8 +217,8 @@ class PlayThroughTest {
         tap("Done")
         ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("From my phone")
         all(button("Get a link")).onFirst().performScrollTo().performClick()
-        ui.waitUntil(20_000) { m.stack.size == 1 && m.set?.author != null && m.mine == null }
-        val set = m.set!!
+        ui.waitUntil(20_000) { open?.author != null && m.mine == null }
+        val set = open!!
         assertEquals("From my phone", set.title)
         shot("own-published")
 

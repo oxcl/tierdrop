@@ -3,7 +3,9 @@ import type { PhotoSet, SetCard } from "./types.ts";
 
 /** What each kind of page needs to show itself. */
 export type View =
-  | { kind: "home"; sets: SetCard[]; set: PhotoSet | null; game?: string; vs?: Shared }
+  | { kind: "home"; cards: SetCard[] }
+  /** Without a set it's the one made in this browser. */
+  | { kind: "set"; set: PhotoSet | null; game?: string; vs?: Shared }
   | { kind: "result"; result: Shared }
   | { kind: "tug"; code: string }
   | { kind: "create" } | { kind: "me" } | { kind: "privacy" } | { kind: "terms" } | { kind: "gone" };

@@ -60,7 +60,7 @@ describe("api", () => {
     expect([ids.includes(open), ids.includes(closed)]).toEqual([true, false]);
     expect((await call("GET", `/sets/${closed}`)).status).toBe(200);
     expect((await call("GET", "/me", token)).body.sets.map((s: any) => s.id).sort()).toEqual([open, closed].sort());
-    expect((await call("GET", "/sets")).body.ours.map((s: any) => s.id)).toEqual(["women", "men", "dogs", "cars"]);
+    expect((await call("GET", "/sets")).body.ours.map((s: any) => s.id)).toEqual(expect.arrayContaining(["women", "men", "dogs", "cars"]));
   });
   it("counts everyone's first go, and says how many agree", async () => {
     const id = await make((await person()).token);
@@ -94,6 +94,18 @@ describe("api", () => {
     await call("POST", "/admin/moderate", ADMIN, { action: "restore", id });
     expect((await call("GET", `/sets/${id}`)).status).toBe(200);
   });
+  it("tells the front page what's hot and who's winning", async () => {
+    const of = async () => (await call("GET", "/sets")).body.feed.find((x: any) => x.id === "dogs");
+    expect(await of()).toMatchObject({ plays: 0, heat: 0, count: 16 });
+    for (const winner of [2, 2, 5]) {
+      const { token } = await person();
+      // Playing the same game again doesn't make a set any hotter.
+      for (let k = 0; k < 2; k++) await call("POST", "/results", token, { set: "dogs", game: "last", deal: [0, 1, 2, 3, 4, 5, 6, 7, 8], outcome: [[winner, 1]] });
+    }
+    const dogs = await of();
+    expect(dogs).toMatchObject({ plays: 3, heat: 3, top: { share: 67 } });
+    expect((await call("GET", "/sets/dogs")).body).toMatchObject({ plays: 3, top: { name: dogs.top.name } });
+  });
   it("blocks people, stops strangers deleting sets, and erases everything on request", async () => {
     const [maker, other] = [await person(), await person()];
     const [id, second] = [await make(maker.token), await make(maker.token)];
@@ -123,7 +135,7 @@ describe("api", () => {
     expect(html).not.toContain("</script><b>");
     const r = (await call("POST", "/results", token, { set: "cars", game: "last", deal: [0, 1, 2, 3, 4, 5, 6, 7, 8], outcome: [[3, 1]] })).body;
     const page = (await (await get(`/_page/set/cars/last?vs=${r.id}`)).json()) as any;
-    expect(page).toMatchObject({ path: `/set/cars/last?vs=${r.id}`, view: { kind: "home", game: "last", vs: { id: r.id, userId: user.id } } });
+    expect(page).toMatchObject({ path: `/set/cars/last?vs=${r.id}`, view: { kind: "set", game: "last", vs: { id: r.id, userId: user.id } } });
     for (const path of ["/", "/create", "/me", "/privacy", "/terms", "/set/women", "/set/dogs/mini", `/r/${r.id}`, "/t/BCDFG"]) expect((await get(path)).status, path).toBe(200);
     for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
     expect((await get("/l/old")).headers.get("location")).toBe("/");

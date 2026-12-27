@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { type GameId, type Outcome, type Shared, counted, fits, gameOf } from "../lib/games.ts";
-import { OURS, type PhotoSet, type Pic, type SetCard, ourSet } from "../lib/types.ts";
+import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
 import { batch, q } from "./db.ts";
 
 export class Oops extends Error {
@@ -121,15 +121,60 @@ const picsOf = (kept: string): Pic[] => (JSON.parse(kept) as Kept).map(({ name, 
   return { name, ...first, ...(more.length && { more }) };
 });
 const toSet = (r: any): PhotoSet => ({ id: r.id, title: r.title, author: r.author, authorId: r.user_id, plays: r.plays, pics: picsOf(r.items) });
-const toCard = ({ pics, ...rest }: PhotoSet): SetCard => ({ ...rest, cover: { src: pics[0].src, at: pics[0].at, tiny: pics[0].tiny, wide: pics[0].wide }, count: pics.length });
 
 /** What people shared with everyone, most popular first, or everything of one person. */
-export async function listSets(viewer: User | null, mine = false): Promise<SetCard[]> {
-  const rows = await q(
+const listed = (viewer: User | null, mine = false) => q(
     `select s.*, u.name as author from sets s join users u on u.id = s.user_id
      where ${mine ? "s.user_id = ?1" : "s.public = 1 and s.hidden = 0 and not exists (select 1 from blocks b where b.user_id = ?1 and b.blocked_id = s.user_id)"}
      order by ${mine ? "s.created_at" : "s.hot"} desc limit ${mine ? 100 : 40}`, viewer?.id ?? "");
-  return rows.map((r) => toCard(toSet(r)));
+export async function listSets(viewer: User | null, mine = false): Promise<SetCard[]> {
+  const rows = await listed(viewer, mine);
+  return rows.map((r) => toCard(toSet(r), r.created_at));
+}
+
+type Numbers = { plays: number; heat: number; top?: { item: number; share: number } };
+let kept: { key: string; at: number; numbers: Promise<Map<string, Numbers>> } | null = null;
+/** How sets are doing. Everyone sees the same numbers, so they're worked out once a minute at most. */
+function numbers(ids: string[]): Promise<Map<string, Numbers>> {
+  const key = JSON.stringify(ids);
+  if (kept?.key !== key || Date.now() - kept.at > 60_000) {
+    const mine = kept = { key, at: Date.now(), numbers: count(key) };
+    // A failure shouldn't stick around for that minute.
+    mine.numbers.catch(() => { if (kept === mine) kept = null; });
+  }
+  return kept.numbers;
+}
+async function count(ids: string) {
+  const [tallies, lately] = await Promise.all([
+    q(`select set_id, item, sum(n) as n, sum(iif(game in ('knockout', 'king', 'last', 'rank'), n, 0)) as won from tallies
+       where set_id in (select value from json_each(?)) and (item = -1 or game in ('knockout', 'king', 'last', 'rank')) group by set_id, item`, ids),
+    q("select set_id, count(*) as n from results where set_id in (select value from json_each(?)) and first = 1 and created_at > ? group by set_id", ids, Date.now() - HALF_LIFE),
+  ]);
+  const heat = new Map(lately.map((r) => [r.set_id, r.n]));
+  const all = new Map<string, Numbers>();
+  for (const { set_id: id, n, won } of tallies.filter((t) => t.item === -1)) {
+    const best = tallies.filter((t) => t.set_id === id && t.item >= 0).sort((a, b) => b.won - a.won)[0];
+    all.set(id, { plays: n, heat: heat.get(id) ?? 0, ...(best && won >= CROWD_MIN && { top: { item: best.item, share: Math.round((100 * best.won) / won) } }) });
+  }
+  return all;
+}
+const topOf = (pics: Pic[], n?: Numbers) => (n?.top && pics[n.top.item] ? { top: { ...pics[n.top.item], more: undefined, share: n.top.share } } : {});
+
+/** A set with how it's doing. */
+export async function withNumbers(set: PhotoSet): Promise<PhotoSet> {
+  const n = (await count(JSON.stringify([set.id]))).get(set.id);
+  return { ...set, plays: n?.plays ?? 0, ...topOf(set.pics, n) };
+}
+
+/** Everything for the front page: ours, and what people shared with everyone. Sorting is up to whoever shows it. */
+export async function feed(viewer: User | null): Promise<SetCard[]> {
+  const rows = await listed(viewer);
+  const sets: [PhotoSet, number][] = [...OURS.map((s): [PhotoSet, number] => [ourSet(s.id)!, Date.parse(s.created)]), ...rows.map((r): [PhotoSet, number] => [toSet(r), r.created_at])];
+  const by = await numbers(sets.map(([s]) => s.id));
+  return sets.map(([s, created]) => {
+    const n = by.get(s.id);
+    return { ...toCard(s, created), plays: n?.plays ?? 0, heat: n?.heat ?? 0, ...topOf(s.pics, n) };
+  });
 }
 
 /** One of ours or somebody's. Anyone with the link can open a set, listed or not. */
@@ -177,6 +222,7 @@ export async function addResult(user: User, body: any): Promise<string> {
     // Adds one player's worth of heat: hot stays the logarithm of a sum that halves over time.
     [`update sets set plays = plays + 1, hot = max(hot, ?2) + log2(1 + pow(2, -abs(hot - ?2))) where id = ?3 and ${counts}`, id, now / HALF_LIFE, setId],
   );
+  kept = null;
   return id;
 }
 
@@ -206,7 +252,7 @@ export async function myResults(user: User) {
   return rows.flatMap((r) => {
     const pics = r.items ? picsOf(r.items) : ourSet(r.set_id)?.pics;
     const top = pics?.[JSON.parse(r.outcome)[0][0]];
-    return top ? [{ id: r.id as string, game: gameOf(r.game)!.name, set: (r.title ?? OURS.find((s) => s.id === r.set_id)!.name) as string, top: { ...top, more: undefined } }] : [];
+    return top ? [{ id: r.id as string, game: gameOf(r.game)!.name, set: (r.title ?? OURS.find((s) => s.id === r.set_id)!.title) as string, top: { ...top, more: undefined } }] : [];
   });
 }
 

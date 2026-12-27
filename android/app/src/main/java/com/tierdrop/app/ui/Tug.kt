@@ -119,7 +119,7 @@ fun Tug(m: AppModel, s: Screen.Tug, fx: Fx) {
             Btn(if (all < 2) "Waiting for someone…" else if (all == 2) "Start, 1 on 1" else "Start, ${r.crowd.max()} on ${r.crowd.min()}", Modifier.fillMaxWidth(), enabled = all > 1) { go() }
         }
         else if (phase == "over") Winner(pics[r.pair[if (r.pull > 0) 0 else 1]], "${if (r.score[r.you] > r.score[1 - r.you]) "You won" else "You lost"} ${r.score[r.you]}–${r.score[1 - r.you]}") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Rematch", Modifier.weight(1f)) { go() }; Btn("Games", Modifier.weight(1f), quiet = true) { m.home() } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Rematch", Modifier.weight(1f)) { go() }; Btn("Other games", Modifier.weight(1f), quiet = true) { m.games(set!!) } }
         }
         else Field(m, r, pics, made, line == "lost", fx) { made++ }
         Bar("Tug of war", m::back)

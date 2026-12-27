@@ -60,13 +60,16 @@ app.delete("/me", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Our own sets come complete, so the app can show them right away. Of everyone else's there's only a cover. */
-app.get("/sets", async (c) => c.json({ ours: OURS.map((s) => ourSet(s.id)), sets: await store.listSets(await viewer(c)) }));
+/** Our own sets come complete, so the app can play them right away. `feed` is the front page, `sets` is that without ours. */
+app.get("/sets", async (c) => {
+  const feed = await store.feed(await viewer(c));
+  return c.json({ ours: OURS.map((s) => ourSet(s.id)), sets: feed.filter((s) => s.author), feed });
+});
 app.post("/sets", async (c) => c.json({ id: await store.createSet(await need(c), await json(c)) }, 201));
 app.get("/sets/:id", async (c) => {
   const set = await store.getSet(c.req.param("id"), await viewer(c));
   if (!set) throw new Oops(404, "This set is gone.");
-  return c.json(set);
+  return c.json(await store.withNumbers(set));
 });
 app.delete("/sets/:id", async (c) => {
   await store.deleteSet(await need(c), c.req.param("id"));

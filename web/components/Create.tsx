@@ -80,7 +80,7 @@ export function Create() {
         {pics.map((p, k) => <button key={p.src} onClick={() => setOpen(k)}><Photo pic={p} />{p.more && <i>{p.more.length + 1}</i>}</button>)}
       </div>
       {!!pics.length && <>
-        <button className="a-btn" disabled={short || busy} onClick={() => { keep(); router.push("/"); }}>{short ? `${4 - pics.length} more to go` : "Play now"}</button>
+        <button className="a-btn" disabled={short || busy} onClick={() => { keep(); router.push("/set/mine"); }}>{short ? `${4 - pics.length} more to go` : "Play now"}</button>
         <p className="hint">Playing keeps them on this device.</p>
         <h2>Send it to friends</h2>
         <input aria-label="Name of your set" placeholder="What's it called?" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />

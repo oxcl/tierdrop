@@ -46,7 +46,7 @@ Then add two repository secrets on GitHub, under Settings > Secrets and variable
 The app targets Android 16 (API 36), which Google Play has required since 31 August 2026.
 
 ## Ads (later)
-- **Website:** set `ADSENSE_CLIENT` and `ADSENSE_SLOT` in `wrangler.jsonc` and deploy. A slot is already on the home page, and `/ads.txt` is served for you. AdSense approval usually needs real content and traffic.
+- **Website:** set `ADSENSE_CLIENT` and `ADSENSE_SLOT` in `wrangler.jsonc` and deploy. Slots are already on the front page and on every set, and `/ads.txt` is served for you. AdSense approval usually needs real content and traffic.
 - **App:** not wired up. Add the Google Mobile Ads SDK with a banner on the result screen, and possibly an interstitial after the result, never before it.
 - Keep ads off the play screen. Accidental taps there can get the account suspended.
 - Both need a consent message for visitors in the EEA and UK, and an update to the privacy page and Play's data safety form.

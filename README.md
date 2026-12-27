@@ -1,6 +1,6 @@
 # Tierdrop
 
-Pick your people, pick a game. Knockout, Fuck Marry Kill, $15 team, last one standing, rank them, a mini tier list, king of the hill, and tug of war with everyone on their own phone. Full photos, several per person, or your own. Every finished game is a link and a picture to send around, and friends can play the very same one and compare.
+Open a set, like dream cars or your ideal type, and pick how to play it: Knockout, Fuck Marry Kill, $15 team, last one standing, rank them, a mini tier list, king of the hill, and tug of war with everyone on their own phone. Full photos, several per person, or your own. Every finished game is a link and a picture to send around, and friends can play the very same one and compare.
 
 - `web/`: website and API: one Cloudflare Worker, with React in the browser and no framework. The Android app uses the same API.
 - `android/`: native app (Kotlin, Jetpack Compose).
@@ -38,7 +38,8 @@ Pages are drawn once by the Worker, so they show up fast and link previews work.
 | --- | --- |
 | The games themselves | `web/components/games.tsx` |
 | Names, and what a result looks like for each one | `web/lib/games.ts` |
-| Home, and playing | `web/components/Home.tsx` |
+| Front page: trending, popular, new, who's winning | `web/components/Home.tsx`, numbers from `feed` in `web/worker/store.ts` |
+| One set, and playing it | `web/components/Set.tsx` |
 | The last screen | `web/components/Ending.tsx`, as a picture in `web/worker/card.tsx` |
 
 A game gets photos and ends with a list of `[photo, number]`. The number is a place, a tier, a price, a streak or a fate. To add a game, describe it in `lib/games.ts` and add it to `PLAY` in `components/games.tsx`. Saving, sharing, comparing and percentages then work by themselves.
@@ -47,7 +48,7 @@ Only a person's first go at a game with a set counts for the percentages, and th
 
 ## Photos
 
-Our own sets are in `web/lib/photos.json`, with files in `web/public/photos`. They come from Wikimedia Commons under free licences, and the credits on the home page are required. `more` holds extra photos of the same one, `wide` ones are shown whole on black.
+Our own photos are in `web/lib/photos.json`, with files in `web/public/photos`. `OURS` in `web/lib/types.ts` makes sets out of them, and one photo can be in several. They come from Wikimedia Commons and iNaturalist under free licences, and the credits on each set's page are required. `more` holds extra photos of the same one, `wide` ones are shown whole on black.
 
 Someone's own photos stay on their device until they ask for a link. They're made smaller there first, which also removes the location. "Jennie 1" and "Jennie 2" become one Jennie with two photos.
 

@@ -14,11 +14,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,11 +29,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -66,7 +67,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -88,6 +88,7 @@ import com.tierdrop.app.Pic
 import com.tierdrop.app.Screen
 import com.tierdrop.app.Shared
 import com.tierdrop.app.say
+import com.tierdrop.app.times
 import com.tierdrop.app.together
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -109,6 +110,7 @@ fun App(m: AppModel) {
                 states.SaveableStateProvider("${m.stack.size}$s".hashCode()) {
                     when (s) {
                         Screen.Home -> Home(m)
+                        is Screen.Open -> Open(m, s.set)
                         Screen.Create -> Create(m)
                         Screen.You -> You(m)
                         Screen.Credits -> Credits(m)
@@ -144,58 +146,44 @@ fun Bar(text: String, leave: () -> Unit, label: String = "Leave") = Box(Modifier
 private fun share(context: Context, what: Intent) = try { context.startActivity(Intent.createChooser(what, null)) } catch (_: ActivityNotFoundException) {}
 fun send(context: Context, text: String) = share(context, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text))
 
-// --- home ---------------------------------------------------------------------------------------
+// --- one set ------------------------------------------------------------------------------------
 
 @Composable
-private fun Home(m: AppModel) {
-    val set = m.set
+private fun Open(m: AppModel, set: PhotoSet) {
     val context = LocalContext.current
+    val mine = set.id == MINE
+    val whole: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     Warm(set)
-    LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Words("tierdrop", size = 21)
-                    Row { Tap({ m.sounds.toggle() }, Modifier.height(48.dp).padding(horizontal = 12.dp)) { Words(if (m.sounds.on) "Sound on" else "Sound off", size = 15, color = C.faint) }; Tap({ m.open(Screen.You) }, Modifier.height(48.dp).padding(start = 8.dp)) { Words("You") } }
-                }
-                Words("Pick your people.\nPick a game.", size = 34)
-            }
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), Arrangement.spacedBy(9.dp)) {
-                Tap({ m.open(Screen.Create) }, Modifier.size(116.dp, 146.dp).clip(RoundedCornerShape(16.dp)).background(C.glass)) {
-                    Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { Words("+ My photos", size = 17, align = TextAlign.Center); Words("Play them, or send them around", size = 13, color = C.faint, align = TextAlign.Center) }
-                }
-                // Somebody's set that isn't in the row, because only people with the link know it.
-                val extra = set?.takeIf { s -> s.id != MINE && m.ours.none { it.id == s.id } && m.others.none { it.id == s.id } }
-                val cards = listOfNotNull(extra?.let { it.id to it.pics[0].copy(name = it.title) }, m.mine?.let { MINE to it.pics[0].copy(name = it.title) }) +
-                    m.ours.map { it.id to it.pics[0].copy(name = it.title) } + m.others.map { it.id to Pic.of(it.title, listOf(it.cover)) }
-                for ((id, pic) in cards) {
-                    val on = set?.id == id
-                    Tap({ m.sounds.play("tap"); m.choose(id) }, Modifier.size(116.dp, 146.dp).clip(RoundedCornerShape(16.dp)).then(if (on) Modifier.border(4.dp, C.pink, RoundedCornerShape(16.dp)) else Modifier).semantics { selected = on }, pic.name) { Photo(pic.copy(more = emptyList(), wide = false), Modifier.fillMaxSize(), 16) }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Cross("Back", Modifier.padding(start = 4.dp)) { m.back() }
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item(span = whole) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Words(set.title, size = 32)
+                        Words(listOfNotNull(set.author?.let { "by ${if (it == "Guest") "someone" else it}" }, if (mine) "Only on this phone" else "${set.pics.size} in it", times(set.plays).takeIf { set.plays > 0 }).joinToString(" · "), size = 15, color = C.faint)
+                    }
+                    if (mine) Btn("Get a link", quiet = true) { m.open(Screen.Create) }
+                    else Btn("Share", quiet = true) { send(context, "${set.title}: who's your number one? ${BuildConfig.BASE_URL}/set/${set.id}") }
                 }
             }
-        }
-        if (set != null && (set.author != null || set.id == MINE)) item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Words(set.title, size = 20)
-                    Words(if (set.id == MINE) "Only on this phone" else "by ${if (set.author == "Guest") "someone" else set.author} · ${set.pics.size} photos", size = 14, color = C.faint)
+            item(span = whole) {
+                val top = set.top
+                LazyRow(Modifier.edge(), contentPadding = PaddingValues(16.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (top != null) item { Box(Modifier.size(96.dp, 124.dp).clip(RoundedCornerShape(14.dp)).border(3.dp, C.gold, RoundedCornerShape(14.dp))) { Photo(top.pic, Modifier.fillMaxSize()); Pill("#1 · ${top.share}%", Modifier.padding(7.dp), C.gold, 12) } }
+                    items(set.pics.filter { it.src != top?.src }) { Photo(it.copy(more = emptyList()), Modifier.size(96.dp, 124.dp).clip(RoundedCornerShape(14.dp))) }
                 }
-                if (set.id == MINE) Btn("Get a link", quiet = true) { m.open(Screen.Create) }
-                else Btn("Share", quiet = true) { send(context, "${set.title}: who's your number one? ${BuildConfig.BASE_URL}/set/${set.id}") }
             }
-        }
-        m.note?.let { n -> item(span = { GridItemSpan(maxLineSpan) }) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Words(n, color = C.gold); if (set == null) Btn("Try again", quiet = true) { m.load() } } } }
-        if (set != null) {
+            item(span = whole) { Words("How do you want to play?", Modifier.padding(top = 10.dp), 22) }
             itemsIndexed(Game.entries) { k, g ->
                 val short = set.pics.size < g.min
                 GameCard(set.pics[(k * 2 + 1) % set.pics.size], g.title, if (short) "Needs ${g.min} photos" else g.line, enabled = !short) { m.sounds.play("swoosh"); m.play(set, g) }
             }
-            if (set.id != MINE) item { GameCard(set.pics[15 % set.pics.size], "Tug of war", "Every phone's a pair of hands. Tap like mad.", live = true) { m.sounds.play("swoosh"); m.tug(set.id) } }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            if (!mine) item { GameCard(set.pics[15 % set.pics.size], "Tug of war", "Every phone's a pair of hands. Tap like mad.", live = true) { m.sounds.play("swoosh"); m.tug(set.id) } }
+            item(span = whole) { Shelf("More to play", m.feed.filter { it.id != set.id }.sortedByDescending { it.heat }.take(8)) { s, _ -> SetTile(s, 2) { m.show(s.id) } } }
+            item(span = whole) {
                 if (set.authorId != null) Safety(m, set)
-                else if (set.id != MINE) Tap({ m.open(Screen.Credits) }, Modifier.height(48.dp)) { Words("Photo credits", size = 14, color = C.faint) }
+                else if (!mine) Tap({ m.open(Screen.Credits) }, Modifier.height(48.dp)) { Words("Photo credits", size = 14, color = C.faint) }
             }
         }
     }
@@ -231,7 +219,7 @@ private fun Safety(m: AppModel, set: PhotoSet) {
 @Composable
 private fun Credits(m: AppModel) = Page("Photo credits", m::back) {
     val context = LocalContext.current
-    for (p in m.ours.flatMap { it.pics }) for (s in p.shots) Tap({ s.page?.let { browse(context, it) } }, Modifier.fillMaxWidth(), give = 1f) { Words("${p.name}: ${s.by}, ${s.licence}", Modifier.fillMaxWidth().padding(vertical = 5.dp), 13, C.faint) }
+    for (p in m.ours.flatMap { it.pics }.distinctBy { it.src }) for (s in p.shots) Tap({ s.page?.let { browse(context, it) } }, Modifier.fillMaxWidth(), give = 1f) { Words("${p.name}: ${s.by}, ${s.licence}", Modifier.fillMaxWidth().padding(vertical = 5.dp), 13, C.faint) }
 }
 
 private fun browse(context: Context, url: String) = try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } catch (_: ActivityNotFoundException) {}
@@ -275,7 +263,7 @@ private fun Play(m: AppModel, s: Screen.Play, fx: Fx) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val r = saved
                 if (r != null) Share(m, r) else if (mine) Btn("Get a link", Modifier.fillMaxWidth()) { m.replace(Screen.Create) } else Btn(if (failed) "Not saved. Try again" else "Share", Modifier.fillMaxWidth(), enabled = failed) { tries++ }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Again", Modifier.weight(1f), quiet = true) { m.sounds.play("swoosh"); m.again(s) }; Btn("Games", Modifier.weight(1f), quiet = true) { m.home() } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Again", Modifier.weight(1f), quiet = true) { m.sounds.play("swoosh"); m.again(s) }; Btn("Other games", Modifier.weight(1f), quiet = true) { m.games(s.set) } }
             }
         }
         Bar(s.game.title, m::back)
@@ -330,7 +318,7 @@ private fun Opened(m: AppModel, id: String) {
         if (it != null && game != null) Ending(game, it.set, it.outcome, it.crowd, it.name) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("My turn", Modifier.weight(1f)) { m.sounds.play("swoosh"); m.replace(Screen.Play(it.set, game, it.deal.map { k -> it.set.pics[k] }, it)) }
-                Btn("Other games", Modifier.weight(1f), quiet = true) { m.home(); m.choose(it.set.id) }
+                Btn("Other games", Modifier.weight(1f), quiet = true) { m.games(it.set) }
             }
         } else Column(Modifier.align(Alignment.Center).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             Words(note ?: "One moment…", align = TextAlign.Center)
@@ -412,7 +400,7 @@ private fun Create(m: AppModel) {
             repeat(3 - row.size) { Box(Modifier.weight(1f)) }
         }
         if (pics.isNotEmpty()) {
-            Btn(if (short) "${4 - pics.size} more to go" else "Play now", Modifier.fillMaxWidth(), enabled = !short && !busy) { m.home() }
+            Btn(if (short) "${4 - pics.size} more to go" else "Play now", Modifier.fillMaxWidth(), enabled = !short && !busy) { m.show(MINE) }
             Words("Playing keeps them on this phone.", size = 14, color = C.faint)
             Words("Send it to friends", Modifier.padding(top = 14.dp), 22)
             Field(title, { change(pics, it.take(60)) }, "What's it called?", keys = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
@@ -457,12 +445,13 @@ private fun You(m: AppModel) {
             Field(name, { name = it.take(24) }, "Your name", Modifier.weight(1f), KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done))
             Btn("Save", quiet = true) { act { m.api.rename(name); load(); note = "Name saved" } }
         }
+        Btn(if (m.sounds.on) "Sound on" else "Sound off", quiet = true) { m.sounds.toggle() }
         note?.let { Words(it, color = C.gold) }
         val d = me ?: return@Page
         if (d.sets.isNotEmpty()) {
             Words("Your sets", Modifier.padding(top = 12.dp), 22)
             Tiles(d.sets) { s ->
-                Tap({ m.home(); m.choose(s.id) }, Modifier.fillMaxSize(), s.title) { Photo(Pic.of(s.title, listOf(s.cover)), Modifier.fillMaxSize()) }
+                Tap({ m.show(s.id) }, Modifier.fillMaxSize(), s.title) { Photo(Pic.of(s.title, listOf(s.cover)), Modifier.fillMaxSize()) }
                 Cross("Delete ${s.title}", Modifier.align(Alignment.TopEnd)) { sure = "Delete \"${s.title}\", its photos and everyone's results for it?" to { m.api.deleteSet(s.id); load(); m.load() } }
             }
         }

@@ -30,9 +30,9 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
-/** Our own sets come complete. Of everyone else's there's only a cover. */
+/** Our own sets come complete, so they can be played right away. [feed] is the front page: ours and everyone else's. */
 @Serializable
-data class Sets(val ours: List<PhotoSet>, val sets: List<SetCard>)
+data class Sets(val ours: List<PhotoSet>, val feed: List<SetCard>)
 
 @Serializable
 data class User(val id: String, val name: String)

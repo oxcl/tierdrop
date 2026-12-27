@@ -7,7 +7,7 @@ import { cache } from "./db.ts";
 import { qr } from "./qr.ts";
 import { gameOf } from "../lib/games.ts";
 import { throttle } from "./limit.ts";
-import { Oops, getResult, getSet, listSets } from "./store.ts";
+import { Oops, feed, getResult, getSet, withNumbers } from "./store.ts";
 import { Hono, type Context } from "hono";
 
 export { Limiter } from "./limit.ts";
@@ -17,7 +17,7 @@ type Ctx = Context<{ Bindings: Env }>;
 /** A page plus what search engines and chat apps should know about it. */
 type Found = { view: View; title?: string; description?: string; image?: string; noindex?: boolean; status?: 404; path?: string };
 const GONE: Found = { view: { kind: "gone" }, title: "Not found", noindex: true, status: 404 };
-const DESCRIPTION = "Knockout, Fuck Marry Kill, $15 team and more. Pick your people, pick a game, then see who disagrees.";
+const DESCRIPTION = "Ideal types, K-pop, cars, food and whatever people come up with. Pick your number one, then see who disagrees.";
 
 /** What a finished game says about itself in a chat. */
 const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) => {
@@ -26,15 +26,17 @@ const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) => {
 };
 
 const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
-  [/^\/$/, async (c) => ({ view: { kind: "home", sets: await listSets(await viewer(c)), set: null } })],
+  [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)) } })],
+  // What someone made on their own device. Only their browser knows what's in it.
+  [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null }, title: "My photos", noindex: true })],
   [/^\/set\/(\w+)(?:\/(\w+))?$/, async (c, id, query, game) => {
     const me = await viewer(c);
     const vs = query.get("vs");
-    const [set, sets, other] = await Promise.all([getSet(id, me), listSets(me), vs ? getResult(vs) : null]);
+    const [set, other] = await Promise.all([getSet(id, me), vs ? getResult(vs) : null]);
     const g = gameOf(game);
     if (!set || (game && !g)) return GONE;
     return {
-      view: { kind: "home", sets, set, game: g?.id, vs: other && other.set.id === set.id && other.game === game ? other : undefined },
+      view: { kind: "set", set: await withNumbers(set), game: g?.id, vs: other && other.set.id === set.id && other.game === game ? other : undefined },
       title: g ? `${g.name}: ${set.title}` : set.title, description: g?.line, image: `/set/${id}/card`, noindex: !!g || !!set.authorId,
     };
   }],
@@ -57,7 +59,7 @@ async function find(c: Ctx, path: string, search: string): Promise<{ page: Page;
     if (hit) { found = await load(c, decodeURIComponent(hit[1] ?? ""), new URLSearchParams(search), hit[2] ?? ""); break; }
   }
   const ads = c.env.ADSENSE_CLIENT ? { client: c.env.ADSENSE_CLIENT, slot: c.env.ADSENSE_SLOT } : null;
-  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: pick your people, pick a game", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
+  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: who's your number one?", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
 }
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

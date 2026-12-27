@@ -40,11 +40,22 @@ data class Pic(
 }
 
 @Serializable
-data class PhotoSet(val id: String, val title: String, val author: String? = null, val authorId: String? = null, val plays: Int = 0, val pics: List<Pic>)
+data class PhotoSet(val id: String, val title: String, val author: String? = null, val authorId: String? = null, val plays: Int = 0, val pics: List<Pic>, val top: Top? = null)
 
-/** Enough of a set to show it in a row of them. */
+/** Whoever wins most often in a set, and in how many percent of the games. */
 @Serializable
-data class SetCard(val id: String, val title: String, val author: String? = null, val authorId: String? = null, val plays: Int = 0, val cover: Shot, val count: Int)
+data class Top(val name: String, val src: String, val at: String? = null, val wide: Boolean = false, val share: Int) {
+    val pic get() = Pic(name, src, at, wide = wide)
+}
+
+/** Enough of a set to show it on the front page. [heat] is how often it was played lately, [faces] are the first few in it. */
+@Serializable
+data class SetCard(val id: String, val title: String, val author: String? = null, val authorId: String? = null, val plays: Int = 0, val cover: Shot, val count: Int, val heat: Int = 0, val created: Long = 0, val faces: List<Pic> = emptyList(), val top: Top? = null) {
+    /** What's true and worth saying about it in a few words. */
+    val about get() = if (plays > 0) times(plays) else if (author != null && author != "Guest") "by $author" else "$count to pick from"
+}
+fun card(s: PhotoSet) = SetCard(s.id, s.title, s.author, s.authorId, s.plays, s.pics[0].shots[0], s.pics.size, faces = s.pics.take(6))
+fun times(n: Int) = if (n == 1) "1 play" else if (n < 1000) "$n plays" else "%.${if (n < 10_000) 1 else 0}fk plays".format(java.util.Locale.ROOT, n / 1000f).replace(".0k", "k")
 
 /** A finished game that's on the website. An outcome is a list of [which one, what happened to it]. */
 @Serializable

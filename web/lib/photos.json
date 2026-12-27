@@ -882,5 +882,797 @@
     "wide": true
    }
   ]
+ },
+ {
+  "id": "cute",
+  "name": "Cute",
+  "pics": [
+   {
+    "name": "Red Panda",
+    "src": "/photos/red-panda.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/290949501",
+    "by": "steve b",
+    "licence": "CC0",
+    "tiny": "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAACwAwCdASoPABQAPxFysFAsJqSisAgBgCIJZACdMoAA8vRCx9nE3ADic9evMPXcIvGZLqm2nu/iQKsSt3Wt5qfjl6AwaXkGZ6kVKiL2OZkNb7LmUcr9zmyiyNrfiXbAKyOl4Y0mqlyO+v/NuJvkQ7J2ZdgAAA==",
+    "more": [
+     {
+      "src": "/photos/red-panda-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/253912608",
+      "by": "scott_young",
+      "licence": "CC0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Quokka",
+    "src": "/photos/quokka.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/11552687",
+    "by": "Philipp Pavelka",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/quokka-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/215679244",
+      "by": "Astrid Osborne",
+      "licence": "CC0",
+      "wide": true
+     },
+     {
+      "src": "/photos/quokka-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/41814836",
+      "by": "Paul Coddington",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Fennec Fox",
+    "src": "/photos/fennec-fox.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/104092347",
+    "by": "Ong Jyh Seng",
+    "licence": "CC BY-SA 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/fennec-fox-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/14302451",
+      "by": "Bob Dodge",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Ring-tailed Lemur",
+    "src": "/photos/ring-tailed-lemur.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/1707124",
+    "by": "Rafael Medina",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/ring-tailed-lemur-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/3210773",
+      "by": "Nigel Voaden",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/ring-tailed-lemur-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/244512080",
+      "by": "Dan Vickers",
+      "licence": "CC BY 4.0",
+      "tiny": "data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAACwBACdASoUABQAPxGAt1WsJ6UjKAgBgCIJYwDI1AiuTS9nQ724r7MwbtJym5CgAPiPBCKJCoQlWGnQ4R1jR785j/JE+GSQ4QWfY+56WdLRrY0Vn1Jy1DLoYiL2GYnWLP2X84L18kSwi6GfJq0p40e8QjNO2vJRHJxOKb+4Tx71DvDVjI7PQB8wAAA="
+     }
+    ]
+   },
+   {
+    "name": "Sea Otter",
+    "src": "/photos/sea-otter.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/120384716",
+    "by": "Jonathan Eisen",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/sea-otter-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/37218356",
+      "by": "benjchristensen",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/sea-otter-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/234175985",
+      "by": "Stephanie Tran",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Hedgehog",
+    "src": "/photos/hedgehog.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/50172897",
+    "by": "Esteban Stefano Pavan",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/hedgehog-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/121297251",
+      "by": "Justin Cormack",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/hedgehog-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/8884860",
+      "by": "Frank Sengpiel",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Koala",
+    "src": "/photos/koala.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/190585782",
+    "by": "Philipp Hoenle",
+    "licence": "CC0",
+    "tiny": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAABwBACdASoUABMAPxF+t1WsJ6UjKAgBgCIJQBOgAduUZz79WnAr/PIEKTYkYAD+fIvdyL1fQ5FdLRdqpsTr52R6Q6SFP4uK9+kFvgIYiRdUUsTxo6lYdm3H0qt87xZHGj9wseeeW7U95uDXZy+6THMyzYn0dZA12IwixsHqbh37/Z8ZxzJR88AfXUp92BLMC5Q4YzlfcII5WkDS3k+kaIs2UwJ8YhKVhAA=",
+    "more": [
+     {
+      "src": "/photos/koala-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/205816189",
+      "by": "Ged Tranter",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Capybara",
+    "src": "/photos/capybara.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/330132493",
+    "by": "Dean Hester",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/capybara-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/214195082",
+      "by": "Lucas Mantelo Cruz",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/capybara-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/57700291",
+      "by": "Antonio W. Salas",
+      "licence": "CC BY 4.0",
+      "tiny": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAADQAwCdASoNABQAPxFysFAsJqSisAgBgCIJQBadBDzPHFC5qWytXJAAzaYhzcbGxdQGvX3y0UbuQkYX3n3uWikSJuwuhYbx9U/5Xd1fSSgqSYQIAAA="
+     }
+    ]
+   },
+   {
+    "name": "Meerkat",
+    "src": "/photos/meerkat.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/116929287",
+    "by": "David George",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/meerkat-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/8251850",
+      "by": "Peter Archdale",
+      "licence": "CC BY 4.0",
+      "tiny": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAABwBACdASoUABMAPxGAt1WsJ6UjKAgBgCIJQBbZAKyfVvNIUvFSn3Hc3+klAAD5nocBklXavHHEBCGmKeLL28bHlwhovRl8PC/lC7fiBg9UMWoGCwKcWi8YNhPJX4etEtxCq8RQS/5XyHxv2Ddp8vpcXqOwAAAA"
+     },
+     {
+      "src": "/photos/meerkat-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/34600090",
+      "by": "Kevin Murray",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Harbor Seal",
+    "src": "/photos/harbor-seal.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/232570682",
+    "by": "Chris Spain",
+    "licence": "CC0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/harbor-seal-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/344894030",
+      "by": "Marcel_Pepin",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Arctic Fox",
+    "src": "/photos/arctic-fox.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/117580015",
+    "by": "Michael Bakker Paiva",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/arctic-fox-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/4785",
+      "by": "drew_avery",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Sloth",
+    "src": "/photos/sloth.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/32001682",
+    "by": "Norman Salazar Arguedas",
+    "licence": "CC BY-SA 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/sloth-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/173122648",
+      "by": "Thomaz de Carvalho Callado",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/sloth-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/55907176",
+      "by": "Thomas Galewski",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Raccoon",
+    "src": "/photos/raccoon.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/55006600",
+    "by": "Troy B",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/raccoon-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/2402257",
+      "by": "Michael D Fox",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Red Squirrel",
+    "src": "/photos/red-squirrel.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/140751809",
+    "by": "Лия",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/red-squirrel-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/7418172",
+      "by": "Natalya Ivanova",
+      "licence": "CC BY 4.0",
+      "tiny": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAACwAwCdASoNABQAPxFysFAsJqSisAgBgCIJYwAAW6TmqDcTOggRsAD+uhV2XakXBdOmKnFId6a4F//9HfnPnve2VHHelf4U3YKyrxkvwAA="
+     }
+    ]
+   },
+   {
+    "name": "Puffin",
+    "src": "/photos/puffin.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/277865524",
+    "by": "Diego González Dopico",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/puffin-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/56704775",
+      "by": "Pierre Tellier",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/puffin-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/351218",
+      "by": "Brian Gratwicke",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Chipmunk",
+    "src": "/photos/chipmunk.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/14118687",
+    "by": "Curtis Meyers",
+    "licence": "CC BY-SA 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/chipmunk-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/408159007",
+      "by": "Ady Rosebrigg",
+      "licence": "CC0",
+      "wide": true
+     },
+     {
+      "src": "/photos/chipmunk-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/202534828",
+      "by": "roy pilcher",
+      "licence": "CC0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Kangaroo",
+    "src": "/photos/kangaroo.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/191060791",
+    "by": "Mark Kriedemann",
+    "licence": "CC BY 4.0",
+    "tiny": "data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAAAQBACdASoQABQAPxFysFAsJqSisAgBgCIJbACdMoACOzo4kQsHzq6JwAD+l5ah9vkRZbL0AwaIZ3mZOA1R8dHoxPpkyKMfVSZam/5euhsa992ITAHLfSVt0iKxF2ol4z2s98puib4iu+UOB3hUKadyTx+tapKiDLYTKJMAAAA=",
+    "more": [
+     {
+      "src": "/photos/kangaroo-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/33858538",
+      "by": "Shane Walker",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "wild",
+  "name": "Wild",
+  "pics": [
+   {
+    "name": "Tiger",
+    "src": "/photos/tiger.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/152599212",
+    "by": "timboucher",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/tiger-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/130812220",
+      "by": "Morten Ross",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/tiger-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/68706928",
+      "by": "Morten Ross",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Lion",
+    "src": "/photos/lion.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/173202924",
+    "by": "David Knox",
+    "licence": "CC BY-SA 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/lion-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/166992054",
+      "by": "Dirk Froebel",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/lion-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/95286309",
+      "by": "Dave Brown",
+      "licence": "CC0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Wolf",
+    "src": "/photos/wolf.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/168328453",
+    "by": "James Telford",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/wolf-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/193157871",
+      "by": "Henrique Pacheco",
+      "licence": "CC BY 4.0",
+      "tiny": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAACQAwCdASoNABQAPxFwsFAsJiSisAgBgCIJZwDG9CHYsL00xbgAAP7jDHdbrlxcwon4UqVL6OhqMKZ7K5ZLIBM6TyTaPRCiMLfAAA=="
+     },
+     {
+      "src": "/photos/wolf-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/233808797",
+      "by": "Matt Muir",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Polar Bear",
+    "src": "/photos/polar-bear.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/179552115",
+    "by": "steve b",
+    "licence": "CC0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/polar-bear-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/67694709",
+      "by": "Алексей Логинов",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Great White Shark",
+    "src": "/photos/great-white-shark.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/66241741",
+    "by": "Michel Frisch",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/great-white-shark-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/19703019",
+      "by": "biodiversitygr",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Cheetah",
+    "src": "/photos/cheetah.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/104758896",
+    "by": "Justin Ponder",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/cheetah-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/264485960",
+      "by": "martin ingemansson",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/cheetah-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/322346042",
+      "by": "Tom Heijnen",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Snowy Owl",
+    "src": "/photos/snowy-owl.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/149963344",
+    "by": "Andrew Bazdyrev",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/snowy-owl-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/195441759",
+      "by": "Dustin Snider",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/snowy-owl-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/104681391",
+      "by": "Matt Felperin",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Leopard",
+    "src": "/photos/leopard.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/34438566",
+    "by": "Christiaan Viljoen",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/leopard-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/56714555",
+      "by": "Raja bandi",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/leopard-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/108292969",
+      "by": "Лариса Артемьева",
+      "licence": "CC0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Gorilla",
+    "src": "/photos/gorilla.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/333743125",
+    "by": "Romain Boisseau",
+    "licence": "CC BY-SA 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/gorilla-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/396148412",
+      "by": "Sara Navarro",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/gorilla-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/333743123",
+      "by": "Romain Boisseau",
+      "licence": "CC BY-SA 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Bald Eagle",
+    "src": "/photos/bald-eagle.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/335312498",
+    "by": "Justin Flint",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/bald-eagle-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/193272057",
+      "by": "Matt Felperin",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/bald-eagle-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/242913275",
+      "by": "Adam Jackson",
+      "licence": "CC0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Orca",
+    "src": "/photos/orca.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/163442610",
+    "by": "steve b",
+    "licence": "CC0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/orca-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/332174366",
+      "by": "Chris Kirby-Lambert",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Jaguar",
+    "src": "/photos/jaguar.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/144990093",
+    "by": "Thomas Galewski",
+    "licence": "CC BY 4.0",
+    "tiny": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAADwBACdASoUABQAPxF6r1MsJ6OiqA1RgCIJZQC7ABEc6+IdqhFUSnJj2mu2ZLcblAAA/uK6R/s9b5+rZE8TkoyAFP/aEURcDWltMsl8CaS9gqRGZn3Y7uzcmDuFVe9YiyEFrsEMhD0Owy4FuWKAAA==",
+    "more": [
+     {
+      "src": "/photos/jaguar-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/292428315",
+      "by": "Nicolas Olejnik",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Elephant",
+    "src": "/photos/elephant.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/58665742",
+    "by": "dhfischer",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/elephant-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/228569750",
+      "by": "Fábio Olmos",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Rhino",
+    "src": "/photos/rhino.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/330772156",
+    "by": "B Pulman005",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/rhino-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/292781018",
+      "by": "Tom Field",
+      "licence": "CC BY 4.0",
+      "wide": true
+     },
+     {
+      "src": "/photos/rhino-3.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/78493987",
+      "by": "anasacuta",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Crocodile",
+    "src": "/photos/crocodile.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/49393135",
+    "by": "eyrezer",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/crocodile-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/99655733",
+      "by": "anasacuta",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Giraffe",
+    "src": "/photos/giraffe.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/330772102",
+    "by": "B Pulman005",
+    "licence": "CC BY 4.0",
+    "wide": true,
+    "more": [
+     {
+      "src": "/photos/giraffe-2.webp",
+      "at": "50% 40%",
+      "page": "https://www.inaturalist.org/observations/249706797",
+      "by": "Tia Offner",
+      "licence": "CC BY 4.0",
+      "wide": true
+     }
+    ]
+   },
+   {
+    "name": "Brown Bear",
+    "src": "/photos/brown-bear.webp",
+    "at": "50% 40%",
+    "page": "https://www.inaturalist.org/observations/7383584",
+    "by": "Annika Lindqvist",
+    "licence": "CC BY 4.0",
+    "wide": true
+   }
+  ]
  }
 ]
