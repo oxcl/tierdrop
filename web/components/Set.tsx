@@ -13,7 +13,7 @@ import { Ad } from "./Ad";
 import { Card, times } from "./Card";
 import { Finale, Share } from "./Ending";
 import { PLAY } from "./games";
-import { Photo, warm } from "./photo";
+import { Glow, Photo, warm } from "./photo";
 import { Safety } from "./Safety";
 import { newCode } from "./Tug";
 
@@ -54,9 +54,11 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
   const n = set.mix.length;
   const facts = [set.author && `by ${set.author === "Guest" ? "someone" : set.author}`, mine ? "Only on this device" : `${set.pics.length} in it`, set.plays > 0 && times(set.plays)];
   return (
-    <main className="arc-menu">
-      <button className="s-hero" onClick={start} aria-label="Play">
-        <span className="h-pair">{[0, 1, 2].map((k) => <Photo key={k} pic={{ ...set.pics[k], name: "" }} />)}</span>
+    <main className="arc-menu s-page">
+      <Glow pics={set.pics.slice(0, 3)} />
+      {/* Big screens have room for more of them. Wide photos need the room themselves. */}
+      <button className={`s-hero ${set.pics[0].wide ? "" : "many"}`} onClick={start} aria-label="Play">
+        <span className="h-pair">{set.pics.slice(0, 5).map((p, k) => <Photo key={k} pic={{ ...p, name: "" }} later={k > 2} />)}</span>
         <span className="s-what"><strong>{set.title}</strong><small>{facts.filter(Boolean).join(" · ")}</small><b className="a-btn">Play</b><small>{n === 1 ? gameOf(set.mix[0])!.name : `${n} rounds, a different game every time`}</small></span>
       </button>
       <div className="row">
@@ -64,6 +66,7 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
         {mine ? <Link className="a-btn quiet" href="/create">Edit or get a link</Link> : <button className="a-btn quiet" onClick={() => void share()}>Share</button>}
       </div>
       <p className="hint" role="status">{note}</p>
+      <ol className="s-games">{set.mix.map((id) => <li key={id}><b>{gameOf(id)!.name}</b><small>{gameOf(id)!.line}</small></li>)}</ol>
       <h2>Who's in it</h2>
       <div className="s-faces">
         {set.top && <Photo pic={{ ...set.top, more: undefined }} className="first"><i>#1 · {set.top.share}%</i></Photo>}
@@ -71,7 +74,7 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
       </div>
       <Ad />
       <h2>More to play</h2>
-      <div className="h-row">{OURS.filter((s) => s.id !== set.id).slice(0, 8).map((s) => <Card key={s.id} set={toCard(ourSet(s.id)!, 0)} turn={1} />)}</div>
+      <div className="h-row d-more">{OURS.filter((s) => s.id !== set.id).slice(0, 8).map((s) => <Card key={s.id} set={toCard(ourSet(s.id)!, 0)} turn={1} />)}</div>
       {set.authorId && <Safety key={set.id} setId={set.id} authorId={set.authorId} author={set.author!} />}
       {ourSet(set.id) && <details><summary>Photo credits</summary><ul>{OURS.find((s) => s.id === set.id)!.pics.flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...x, name: p.name }))).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
     </main>
@@ -112,6 +115,8 @@ function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () 
   const Game = PLAY[g.id];
   return (
     <main className="arc" onPointerDown={wake}>
+      {/* While playing it follows whoever is up, and in the end the winner. */}
+      <Glow key={over ? "over" : at} pics={over ? [set.pics[best(rounds)]] : (deal ?? []).slice(0, 3).map((k) => set.pics[k])} />
       <header><button aria-label="Leave" onClick={() => (over ? between(ads, leave) : leave())}>✕</button><b>{!over && ready ? g.name : ""}</b></header>
       {!over && mix.length > 1 && <div className="m-steps" aria-hidden="true">{mix.map((_, k) => <i key={k} className={k < at ? "done" : k === at ? "on" : ""} />)}</div>}
       {over ? <>
@@ -137,6 +142,7 @@ function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () 
 export function ResultPage({ result: r }: { result: Shared }) {
   return (
     <main className="arc">
+      <Glow pics={[r.set.pics[r.best]]} />
       <header><Link href="/" aria-label="Home">✕</Link></header>
       <Finale set={r.set} rounds={r.rounds} top={r.best} share={r.share} name={r.name} />
       <footer><Link className="a-btn" href={`/set/${r.set.id}/play?vs=${r.id}`}>My turn</Link><Link className="a-btn quiet" href="/">More</Link></footer>

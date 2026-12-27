@@ -81,11 +81,11 @@ export function Create() {
   );
   const short = pics.length < 4;
   return (
-    <main className="page">
+    <main className={`page c-page ${pics.length ? "" : "empty"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) void add(e.dataTransfer.files); }}>
       <h1>Your own photos</h1>
       <p className="hint">{pics.length ? "Tap one to name it, or to add more photos of the same one." : "Pick at least four. People, cars, sandwiches, anything."}</p>
       <div className="pile">
-        <label className="plus"><input type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />{busy ? "One moment…" : "+ Photos or GIFs"}</label>
+        <label className="plus"><input type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />{busy ? "One moment…" : "+ Photos or GIFs"}<small>or drop them anywhere here</small></label>
         {pics.map((p, k) => <button key={p.src} onClick={() => setOpen(k)}><Photo pic={p} />{p.more && <i>{p.more.length + 1}</i>}</button>)}
       </div>
       {!!pics.length && <>
@@ -97,12 +97,14 @@ export function Create() {
             return <button key={g.id} aria-pressed={at >= 0} disabled={few || (at < 0 && mix.length >= MOST_ROUNDS)} onClick={() => { play("tap"); setMix(at < 0 ? [...mix, g.id] : mix.filter((x) => x !== g.id)); }}><i>{at < 0 ? "" : at + 1}</i><b>{g.name}</b><small>{few ? `Needs ${g.min} photos` : g.line}</small></button>;
           })}</div>
         </>}
+        <div className="c-side">
         <button className="a-btn" disabled={short || busy || !mix.length} onClick={() => { keep(); router.push("/set/mine"); }}>{short ? `${4 - pics.length} more to go` : mix.length ? "Try it" : "Pick at least one game"}</button>
         <p className="hint">Until you get a link they stay on this device.</p>
         <h2>Send it to friends</h2>
         <input aria-label="Name of your set" placeholder="What's it called?" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
         <label className="check"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /><span>Show it to everyone on the home page<small>Otherwise only people with the link can open it</small></span></label>
         <button className="a-btn quiet" disabled={short || busy || !mix.length} onClick={() => void publish()}>{busy ? note || "One moment…" : "Get a link"}</button>
+        </div>
       </>}
       <p className="note" role="status">{note}</p>
     </main>

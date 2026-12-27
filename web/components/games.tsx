@@ -10,6 +10,19 @@ import { Photo, Photos } from "./photo";
 export type Row = [Pic, number];
 /** `dealt` is for a game that ends with other photos, or another order, than it was given. */
 type End = (rows: Row[], dealt?: Pic[]) => void;
+/** Arrows and numbers do the same as a tap, for whoever has a keyboard. `keys` are in the order of the choices. */
+function useKeys(keys: string[], pick: (k: number) => void) {
+  const latest = useRef(pick);
+  latest.current = pick;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { const k = keys.indexOf(e.key); if (k >= 0 && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); latest.current(k); } };
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, []);
+}
+/** Whether the photos are mostly wide, so that a big screen can lay them out to fit. Asked once per game, so nothing jumps. */
+const mostlyWide = (pics: Pic[]) => (pics.filter((p) => p.wide).length * 2 > pics.length ? "landscape" : "");
+
 /** `fixed`: the photos have to stay as dealt, because a friend got the same ones. */
 type Playing = { pics: Pic[]; end: End; fixed?: boolean };
 
@@ -31,6 +44,8 @@ function Versus({ pair, note, onPick, badge, stays, round, heat }: { pair: [Pic,
     return () => clearTimeout(t);
   }, [won]);
   const last = heat >= 1;
+  const box = useRef<HTMLDivElement>(null);
+  useKeys(["ArrowLeft", "ArrowRight"], (k) => { if (won === null) pick(k, box.current!.querySelectorAll(":scope > button")[k]); });
   const pick = (k: number, el: Element) => {
     play("pick", 0.9 + heat * 0.45);
     buzz(last ? [30, 30, 60] : 12 + Math.round(heat * 14));
@@ -40,7 +55,7 @@ function Versus({ pair, note, onPick, badge, stays, round, heat }: { pair: [Pic,
   };
   const announce = before.n > 0 && before.round !== round ? round : undefined;
   return (
-    <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "a-round" : ""} ${last ? "a-last-one" : ""}`}>
+    <div ref={box} className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "a-round" : ""} ${last ? "a-last-one" : ""}`}>
       {!stays && before.pic && won === null && <div className="under"><Photos pic={before.pic} /></div>}
       {announce && won === null && <h2 key={announce}>{announce}</h2>}
       {pair.map((p, k) => (
@@ -175,10 +190,10 @@ function Rank({ pics, end }: Playing) {
   const show = held ?? put[0]!;
   const done = !hand.length;
   return (
-    <div className="a-board" ref={box} {...bind}>
+    <div className="a-board a-rank" ref={box} {...bind}>
       <h2>{done ? "Happy with it? Move anything around." : "Where does this one go?"}</h2>
       <div className="a-hero" data-pic={show}><Photos key={show} pic={ten[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>
-      <div className="a-places" style={{ gridTemplateColumns: `repeat(${Math.min(5, ten.length)}, 1fr)` }}>
+      <div className="a-places" style={{ "--wide": Math.min(5, ten.length) } as CSSProperties}>
         {ten.map((_, k) => {
           const p = put[k];
           return (
@@ -227,7 +242,7 @@ function Mini({ pics, end }: Playing) {
     }}><Photo pic={some[k]} /></button>
   );
   return (
-    <div className="a-board" ref={box} {...bind}>
+    <div className="a-board a-mini" ref={box} {...bind}>
       <h2>{!hand.length ? "Drag anyone to change your mind" : held !== null && some[held].name ? <>Where does <b>{some[held].name}</b> go?</> : "Tap a tier"}</h2>
       <div className="a-tiers">
         {TIERS.map(([name, color], t) => (
@@ -263,7 +278,7 @@ function Team({ pics, end, fixed }: Playing) {
   return (
     <div className="a-team">
       <h2><b key={left}>${left}</b> left<small>{team.length ? `${team.length} on your team` : "Spend it however you like"}</small></h2>
-      <div className="a-shop" style={{ gridTemplateColumns: `auto repeat(${wide}, 1fr)` }}>
+      <div className="a-shop" style={{ "--wide": wide } as CSSProperties}>
         {shop.map((p, k) => [k % wide === 0 && <strong key={`p${k}`}>${price(k)}</strong>,
           <button key={p.src} aria-pressed={team.includes(k)} className={`${team.includes(k) ? "in" : !canPay(k) ? "dear" : ""} ${no === k ? "no" : ""}`} onClick={() => tap(k)}><Photo pic={p} />{team.includes(k) && <i>✓</i>}</button>])}
       </div>
@@ -288,7 +303,7 @@ function Last({ pics, end }: Playing) {
   return (
     <div className="a-last">
       <h2>{left ? "Who leaves?" : "They stay!"}<small>{left ? (left === 1 ? "One more has to go" : `${left} have to go`) : "The rest is history"}</small></h2>
-      <div style={{ gridTemplateColumns: `repeat(${pics.length > 6 ? 3 : 2}, 1fr)` }}>
+      <div style={{ "--wide": pics.length > 6 ? 3 : 2, "--wider": pics.length === 9 || pics.length < 7 && pics.length !== 4 ? 3 : 4 } as CSSProperties}>
         {pics.map((p, k) => {
           const gone = out.includes(k);
           return (
@@ -335,10 +350,11 @@ const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
     play("tap", 1 + by * 0.1); buzz(8);
     setShot((k) => (k + by + shots.length) % shots.length);
   };
+  useKeys(["ArrowRight", "ArrowLeft"], say);
   const lean = off === null ? x : off ? -innerWidth * 1.2 : innerWidth * 1.2;
   const mark = off ?? (x > 40 ? 0 : x < -40 ? 1 : null);
   return (
-    <div className="a-swipe">
+    <div className={`a-swipe ${mostlyWide(pics)}`}>
       <div onPointerDown={(e) => { from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (from.current !== null && off === null) setX(e.clientX - from.current); }}
         onPointerUp={(e) => {
           if (from.current === null) return;
@@ -357,6 +373,8 @@ const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
         <em>{n + 1} of {pics.length}</em>
       </div>
       <div className="row">{[1, 0].map((v) => <button key={v} className="a-btn" style={{ background: marks[v].color }} onClick={() => say(v)}>{marks[v].label}</button>)}</div>
+      {/* Who went where, on the two sides of a big screen. */}
+      {[1, 0].map((v) => <div key={v} className={`a-pile ${v ? "" : "yes"}`} aria-hidden="true"><b style={{ color: v ? undefined : marks[v].color }}>{marks[v].label}</b><span>{said.map((s, k) => s === v && <Photo key={k} pic={{ ...pics[k], more: undefined }} />)}</span></div>)}
     </div>
   );
 };
@@ -374,6 +392,7 @@ function Four({ pics, end, ask, value, seconds }: { pics: Pic[]; end: End; ask: 
     if (!slow) burst(["#fff", "#ffc53d", "#ff3d7f"], 1.4);
     setLate(slow); setWon(k);
   };
+  useKeys(["1", "2", "3", "4"], pick);
   useEffect(() => {
     if (won !== null) {
       const t = setTimeout(() => {
@@ -389,7 +408,7 @@ function Four({ pics, end, ask, value, seconds }: { pics: Pic[]; end: End; ask: 
     return () => { clearTimeout(t); ticks.forEach(clearTimeout); };
   }, [won, round]);
   return (
-    <div className="a-four">
+    <div className={`a-four ${mostlyWide(pics)}`}>
       <h2 key={`${round}${late}`}>{late ? "Too slow! Luck saved one" : ask(round)}</h2>
       <u>{seconds && <s key={round} style={{ animationDuration: `${seconds}s`, animationPlayState: won === null ? "running" : "paused" }} />}</u>
       <div>{four.map((p, k) => <button key={p.src} className={won === null ? "" : won === k ? "a-kept" : "gone-home"} disabled={won !== null} style={{ animationDelay: won === null ? `${k * 50}ms` : undefined }} onClick={() => pick(k)}><Photo pic={p} className={k % 2 ? "right" : "left"} /></button>)}</div>
@@ -435,6 +454,7 @@ function Wheel({ pics, end }: Playing) {
     return () => clearTimeout(t);
   }, [state]);
   const marks = gameOf("wheel")!.marks!;
+  useKeys([" "], () => { if (state === "spin") { play("tap"); setState("slow"); } });
   return (
     <div className="a-wheel">
       <h2 key={role}>Your <b>{WHEEL[role].toLowerCase()}</b> is…</h2>

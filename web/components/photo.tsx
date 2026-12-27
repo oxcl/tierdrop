@@ -20,6 +20,9 @@ export function warm(pics: Pic[]) {
 export const Photo = ({ pic, className = "", later, children }: { pic: Pic; className?: string; later?: boolean; children?: ReactNode }) => (
   <span className={`ph ${pic.wide ? "wide" : ""} ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" fetchPriority={later ? "low" : undefined} loading={later ? "lazy" : undefined} />{pic.name && <b>{pic.name}</b>}{children}</span>
 );
+/** Colour from a few photos, far out of focus. It fills the room around everything on big screens, where it would be black. */
+export const Glow = ({ pics }: { pics: Pic[] }) => <div className="glow" aria-hidden="true"><div>{pics.map((p, k) => <span key={k} style={{ backgroundImage: `url(${p.tiny ?? p.src})` }} />)}</div></div>;
+
 const at = new Map<string, number>();
 /** One big photo, or several to swipe through. Whichever was on show stays on show the next time around. */
 export function Photos({ pic, className = "", children }: { pic: Pic; className?: string; children?: ReactNode }) {

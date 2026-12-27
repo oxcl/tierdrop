@@ -22,7 +22,7 @@ export function Me() {
     await api(`/sets/${s.id}`, "DELETE").then(() => setD({ ...d, sets: d.sets.filter((x) => x !== s) }), (e) => setNote(e.message));
   };
   return (
-    <main className="page">
+    <main className="page m-page">
       <h1>{d.user.name === "Guest" ? "You" : d.user.name}</h1>
       <form className="row" onSubmit={(e) => { e.preventDefault(); api("/me", "PATCH", { name }).then(({ user }) => { setD({ ...d, user }); setNote("Name saved"); }, (x) => setNote(x.message)); }}>
         <input aria-label="Your name" placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /><button className="a-btn quiet">Save</button>

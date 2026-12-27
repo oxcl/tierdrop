@@ -4,6 +4,8 @@
 
 **One screen, no scrolling, no jumping.** A game fills the screen and its parts stay where they are. What leaves falls, slides or shrinks away. It never lingers half see-through.
 
+**Big screens get used.** No phone in the middle of a black page. Photos fill the width, each game has its own wide layout, and what is left takes its colour from the photos, far out of focus. The arrow keys and numbers work too.
+
 **Everything moves.** Nothing just appears or vanishes. Things that change place slide there. Movement is quick, 0.3 to 0.6 seconds, and never makes a fast player wait.
 
 **Choices pay off.** A pick gets sparks, a sound and a small buzz. A streak, a last dollar or a final gets more, and finishing gets confetti. The bigger the moment, the bigger the effect, so small ones stay small.
