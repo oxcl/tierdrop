@@ -3,6 +3,8 @@ package com.tierdrop.app
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,11 +26,9 @@ class Sounds(context: Context) {
     fun toggle() { on = !on; prefs.edit { putBoolean("sound", on) }; play("tap") }
     fun play(name: String, rate: Float = 1f) { if (on) pool.play(ids.getValue(name), 1f, 1f, 1, 0, rate) }
 
-    /** True the first time a game turns up on this phone. */
-    fun firstTime(game: String): Boolean {
-        val seen = prefs.getStringSet("seen", emptySet())!!
-        if (game in seen) return false
-        prefs.edit { putStringSet("seen", seen + game) }
-        return true
+    private val motor = context.getSystemService(Vibrator::class.java)
+    /** One short buzz, or several: buzz, pause, buzz. */
+    fun buzz(vararg ms: Long = longArrayOf(12)) {
+        runCatching { motor?.vibrate(if (ms.size == 1) VibrationEffect.createOneShot(ms[0], VibrationEffect.DEFAULT_AMPLITUDE) else VibrationEffect.createWaveform(longArrayOf(0) + ms, -1)) }
     }
 }

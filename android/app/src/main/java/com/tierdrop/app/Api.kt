@@ -1,17 +1,18 @@
 package com.tierdrop.app
 
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.edit
-import com.tierdrop.app.engine.Question
-import com.tierdrop.app.engine.Round
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,106 +26,22 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
+/** Our own sets come complete. Of everyone else's there's only a cover. */
 @Serializable
-data class Item(val name: String, val emoji: String? = null, val image: String? = null)
-
-@Serializable
-data class ListCard(val id: String, val title: String, val items: List<Item>, val count: Int, val players: Int, val author: String)
-
-@Serializable
-data class ListPage(val lists: List<ListCard>, val more: Boolean)
-
-@Serializable
-data class TierList(
-    val id: String, val title: String, val items: List<Item>, val players: Int, val author: String, val authorId: String,
-    val games: List<String>, val crowd: List<Int>?, val votes: List<List<Int>>,
-)
-
-@Serializable
-data class Result(
-    val id: String, val name: String, val userId: String, val list: Of, val order: List<Int>, val tiers: List<Int>,
-    val agree: Int?, val hotTake: HotTake?, val badge: Badge, val vs: Versus?, val grid: String,
-) {
-    @Serializable
-    data class Of(val id: String, val title: String, val items: List<Item>, val players: Int, val author: String, val authorId: String)
-
-    @Serializable
-    data class HotTake(val item: Int, val mine: Int, val crowd: Int)
-
-    @Serializable
-    data class Badge(val title: String, val line: String)
-
-    @Serializable
-    data class Versus(val id: String, val name: String, val match: Int, val winner: Int, val order: List<Int>, val clash: Clash?)
-
-    @Serializable
-    data class Clash(val item: Int, val mine: Int, val theirs: Int)
-}
-
-/** How one party card went. */
-@Serializable
-data class Verdict(val mood: String, val text: String, val picks: List<Pick>) {
-    @Serializable
-    data class Pick(val label: String, val item: Int?, val tier: Int?, val who: List<String>)
-}
-
-@Serializable
-data class PartyPlayer(val id: String, val name: String, val face: String, val here: Boolean, val done: Boolean)
-
-/** A party's ranking. */
-@Serializable
-data class GroupResult(
-    val id: String, val name: String, val list: Result.Of, val order: List<Int>, val tiers: List<Int>, val badge: Result.Badge, val grid: String,
-    val players: List<Player>, val awards: List<Award>,
-) {
-    @Serializable
-    data class Player(val name: String, val face: String, val sync: Int?)
-
-    @Serializable
-    data class Award(val icon: String, val title: String, val line: String)
-
-    /** The podium, tier board and share cards are the same as for one person. */
-    fun asResult() = Result(id, name, "", list, order, tiers, null, null, badge, null, grid)
-}
-
-/** A live party as the server sees it. phase = lobby, play, show or end. */
-@Serializable
-data class Party(
-    /** [round] changes when a new one starts in the same room. */
-    val code: String, val round: Int, val phase: String, val n: Int, val left: Long, val time: Long, val hostId: String, val you: String?, val list: Result.Of,
-    val players: List<PartyPlayer>, val question: Question?, val verdict: Verdict?, val result: GroupResult?, val playId: String?,
-)
-
-@Serializable
-private data class NewParty(val listId: String, val name: String)
-
-@Serializable
-private data class Code(val code: String)
-
-@Serializable
-private data class PartyAnswer(val n: Int, val a: List<Int>)
-
-@Serializable
-data class Daily(val list: ListCard, val endsAt: String, val playersToday: Int, val streak: Int, val played: String?)
-
-@Serializable
-private data class Today(val daily: Daily?)
-
-@Serializable
-data class Suggested(val emoji: List<String?>, val logos: Map<String, String> = emptyMap())
-
-@Serializable
-private data class Names(val names: List<String>, val used: List<String>, val all: List<String>)
+data class Sets(val ours: List<PhotoSet>, val sets: List<SetCard>)
 
 @Serializable
 data class User(val id: String, val name: String)
 
 @Serializable
-data class PlayCard(val id: String, val title: String, val winner: Item)
+data class Played(val id: String, val game: String, val set: String, val top: Pic)
 
 @Serializable
-data class Me(val user: User, val lists: List<ListCard>, val plays: List<PlayCard>)
+data class Me(val user: User, val sets: List<SetCard>, val results: List<Played>)
 
 @Serializable
 private data class Session(val token: String? = null, val user: User)
@@ -136,18 +53,24 @@ private data class Problem(val error: String = "Something broke. Try again.")
 private data class Made(val id: String)
 
 @Serializable
-private data class NewPlay(val listId: String, val rounds: List<Round>, val vs: String?)
+private data class NewResult(val set: String, val game: String, val deal: List<Int>, val outcome: List<List<Int>>)
 
 @Serializable
-private data class NewList(val title: String, val items: List<Item>, val games: List<String>)
+private data class NewSet(val title: String, val public: Boolean, val items: List<Item>) {
+    @Serializable
+    data class Item(val name: String, val shots: List<Sent>)
+
+    @Serializable
+    data class Sent(val id: String, val wide: Boolean)
+}
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)
 
 class Api(private val context: Context) {
     val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
-    /** For a live party, where a late answer is as bad as none. */
-    private val quick = http.newBuilder().callTimeout(7, TimeUnit.SECONDS).build()
-    private val json = Json { ignoreUnknownKeys = true }
+    /** For tug of war. The timeout above would end it after half a minute. */
+    private val line = http.newBuilder().callTimeout(0, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    val json = Json { ignoreUnknownKeys = true }
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val signIn = Mutex()
 
@@ -160,29 +83,16 @@ class Api(private val context: Context) {
         get() = prefs.getString("user", null)
         private set(value) = prefs.edit { putString("user", value) }
 
-    /** The name they last played under, to fill in for them. */
-    var userName: String?
-        get() = prefs.getString("name", null)
-        private set(value) = prefs.edit { putString("name", value) }
-
-    suspend fun lists(sort: String, search: String, page: Int) = get<ListPage>("/lists", "sort" to sort, "q" to search, "page" to "$page")
-    suspend fun list(id: String) = get<TierList>("/lists/$id")
-    suspend fun result(id: String) = get<Result>("/plays/$id")
-    suspend fun daily(): Daily? = get<Today>("/daily").daily
-    /** Emoji for [names]. When [all] names together look like brands, logos too. */
-    suspend fun suggest(names: List<String>, used: List<String>, all: List<String>): Suggested = send("POST", "/emoji", Names(names, used, all))
+    /** The sets, kept on the phone so the app opens with them, even offline. */
+    private val shelf = File(context.filesDir, "sets.json")
+    suspend fun keptSets(): Sets? = withContext(Dispatchers.IO) { runCatching { json.decodeFromString<Sets>(shelf.readText()) }.getOrNull() }
+    suspend fun sets(): Sets = get<Sets>("/sets").also { withContext(Dispatchers.IO) { runCatching { shelf.writeText(json.encodeToString(it)) } } }
+    suspend fun set(id: String): PhotoSet = get("/sets/$id")
+    suspend fun result(id: String): Shared = get("/results/$id")
+    suspend fun save(set: String, game: Game, deal: List<Int>, outcome: List<List<Int>>): Shared = signedIn { send("POST", "/results", NewResult(set, game.id, deal, outcome)) }
     suspend fun me(): Me = signedIn { get("/me") }
-    suspend fun rename(name: String) { signedIn { send<Unit, _>("PATCH", "/me", mapOf("name" to name)) }; userName = name.trim() }
-    suspend fun startParty(listId: String, name: String): String = signedIn { send<Code, _>("POST", "/parties", NewParty(listId, name)).code }.also { userName = name.trim() }
-    suspend fun party(code: String): Party = get("/parties/$code")
-    suspend fun joinParty(code: String, name: String): Party = signedIn { send<Party, _>("POST", "/parties/$code/join", mapOf("name" to name)) }.also { userName = name.trim() }
-    suspend fun answerParty(code: String, n: Int, a: List<Int>): Party = signedIn { send("POST", "/parties/$code/answer", PartyAnswer(n, a)) }
-    /** [what] = start, again, list or kick. */
-    suspend fun hostParty(code: String, what: String, vararg more: Pair<String, String>): Party = signedIn { send("POST", "/parties/$code/host", mapOf("do" to what, *more)) }
-    suspend fun leaveParty(code: String) { signedIn { send<Unit, _>("POST", "/parties/$code/leave", emptyMap<String, String>()) } }
-    suspend fun play(listId: String, rounds: List<Round>, vs: String?): String = signedIn { send<Made, _>("POST", "/plays", NewPlay(listId, rounds, vs)).id }
-    suspend fun create(title: String, items: List<Item>, games: List<String>): String = signedIn { send<Made, _>("POST", "/lists", NewList(title, items, games)).id }
-    suspend fun deleteList(id: String) { signedIn { call<Unit>("DELETE", "/lists/$id", null) } }
+    suspend fun rename(name: String) { signedIn { send<Unit, _>("PATCH", "/me", mapOf("name" to name)) } }
+    suspend fun deleteSet(id: String) { signedIn { call<Unit>("DELETE", "/sets/$id", null) } }
     suspend fun report(kind: String, id: String, reason: String) { signedIn { send<Unit, _>("POST", "/reports", mapOf("kind" to kind, "id" to id, "reason" to reason)) } }
     suspend fun block(id: String) { signedIn { send<Unit, _>("POST", "/blocks", mapOf("id" to id)) } }
     suspend fun deleteMe() {
@@ -190,24 +100,33 @@ class Api(private val context: Context) {
         token = null
     }
 
-    /** Makes a sticker of the picture and saves that. */
-    suspend fun upload(uri: Uri): String {
-        val sticker = withContext(Dispatchers.Default) { StickerMaker.make(context, uri) }
-        return signedIn { call<Made>("POST", "/images", sticker.toRequestBody("image/webp".toMediaType())).id }
+    /** Puts a set from this phone on the website. [told] hears how many photos have been sent. */
+    suspend fun publish(set: PhotoSet, everyone: Boolean, told: (Int) -> Unit): String {
+        val shots = set.pics.flatMap { it.shots }.distinctBy { it.src }
+        var sent = 0
+        val ids = coroutineScope {
+            val few = Semaphore(3)
+            shots.map { s -> async {
+                few.withPermit {
+                    val bytes = withContext(Dispatchers.IO) { File(s.src.removePrefix("file://")).readBytes() }
+                    s.src to signedIn { call<Made>("POST", "/images", bytes.toRequestBody("image/jpeg".toMediaType())).id }.also { told(++sent) }
+                }
+            } }.awaitAll().toMap()
+        }
+        return signedIn { send<Made, _>("POST", "/sets", NewSet(set.title, everyone, set.pics.map { p -> NewSet.Item(p.name, p.shots.map { NewSet.Sent(ids.getValue(it.src), it.wide) }) })).id }
     }
 
-    /** What the picture's file is called, or null. */
-    suspend fun fileName(uri: Uri): String? = withContext(Dispatchers.IO) {
-        runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment
-    }
+    /** Takes hold of a rope. Every message arrives on [heard], and null once the line is gone, with its closing code. */
+    fun rope(code: String, set: String, heard: (String?, Int) -> Unit): WebSocket =
+        line.newWebSocket(Request.Builder().url("${BuildConfig.BASE_URL}/tug/$code?set=$set").build(), object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) = heard(text, 0)
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); heard(null, code) }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = heard(null, 0)
+        })
 
-    /** A share picture. [page] is r/<result> or g/<group>. [name] is the signature on it, so a new name fetches a new picture. */
-    fun cardUrl(page: String, kind: String, name: String) = "${BuildConfig.BASE_URL}/$page/card".toHttpUrl().newBuilder().addQueryParameter("c", kind).addQueryParameter("v", name).build().toString()
-
-    /** Downloads the share picture into the cache folder that FileProvider exposes. */
-    suspend fun card(page: String, kind: String, name: String): File = request {
-        val url = cardUrl(page, kind, name)
-        http.newCall(Request(url.toHttpUrl())).execute().use { res ->
+    /** Downloads the picture of a result into the cache folder that FileProvider exposes. */
+    suspend fun card(id: String): File = request {
+        http.newCall(Request("${BuildConfig.BASE_URL}/r/$id/card".toHttpUrl())).execute().use { res ->
             if (!res.isSuccessful) throw ApiException("Couldn't make the picture. Try again.", res.code)
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
             File(dir, "tierdrop.png").apply { outputStream().use { res.body.byteStream().copyTo(it) } }
@@ -235,18 +154,17 @@ class Api(private val context: Context) {
         userId = s.user.id
     }
 
-    private suspend inline fun <reified T> get(path: String, vararg query: Pair<String, String>): T = call("GET", path, null, *query)
+    private suspend inline fun <reified T> get(path: String): T = call("GET", path, null)
 
     private suspend inline fun <reified T, reified B> send(method: String, path: String, body: B): T =
         call(method, path, json.encodeToString(body).toRequestBody("application/json".toMediaType()))
 
     @Suppress("UNCHECKED_CAST")
-    private suspend inline fun <reified T> call(method: String, path: String, body: RequestBody?, vararg query: Pair<String, String>): T {
+    private suspend inline fun <reified T> call(method: String, path: String, body: RequestBody?): T {
         val text = request {
-            val url = "${BuildConfig.BASE_URL}/api$path".toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
-            val req = Request.Builder().url(url).method(method, body).header("X-Tierdrop-App", "1")
+            val req = Request.Builder().url("${BuildConfig.BASE_URL}/api$path").method(method, body).header("X-Tierdrop-App", "1")
             token?.let { req.header("Authorization", "Bearer $it") }
-            (if (path.startsWith("/parties/")) quick else http).newCall(req.build()).execute().use { res ->
+            http.newCall(req.build()).execute().use { res ->
                 val text = res.body.string()
                 if (!res.isSuccessful) throw ApiException(runCatching { json.decodeFromString<Problem>(text) }.getOrDefault(Problem()).error, res.code)
                 text

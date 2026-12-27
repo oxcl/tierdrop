@@ -1,0 +1,59 @@
+package com.tierdrop.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.exifinterface.media.ExifInterface
+import java.io.File
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** The set someone made on this phone. It stays here until they ask for a link, and it's still there tomorrow. */
+class OwnPhotos(private val context: Context) {
+    private val dir = File(context.filesDir, "own").apply { mkdirs() }
+    private val file = File(dir, "set.json")
+
+    fun load(): PhotoSet? = runCatching { Json.decodeFromString<PhotoSet>(file.readText()) }.getOrNull()
+
+    /** Keeps [set], and throws away photos that aren't in it any more. */
+    suspend fun keep(set: PhotoSet?) = withContext(Dispatchers.IO) {
+        if (set == null) file.delete() else file.writeText(Json.encodeToString(set))
+        val used = set?.pics.orEmpty().flatMap { it.shots }.map { File(it.src.removePrefix("file://")).name }.toSet()
+        dir.listFiles()?.filter { it.name != file.name && it.name !in used }?.forEach { it.delete() }
+    }
+
+    /** A copy of the photo that's small enough to play with, the right way up. Where it was taken isn't in it any more. */
+    suspend fun add(uri: Uri): Pic = withContext(Dispatchers.IO) {
+        val open = { context.contentResolver.openInputStream(uri) ?: throw ApiException("That photo didn't load.") }
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open().use { BitmapFactory.decodeStream(it, null, size) }
+        val long = max(size.outWidth, size.outHeight)
+        if (long <= 0) throw ApiException("That file isn't a photo we can read.")
+        val load = BitmapFactory.Options().apply { inSampleSize = max(1, Integer.highestOneBit(long / LONGEST)) }
+        val raw = open().use { BitmapFactory.decodeStream(it, null, load) } ?: throw ApiException("That photo didn't load.")
+        val turn = open().use { ExifInterface(it).rotationDegrees }
+        val scale = min(1f, LONGEST.toFloat() / max(raw.width, raw.height))
+        val pic = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }, true)
+        // JPEG has no see-through parts, so they turn into the colour of the app.
+        val flat = if (!pic.hasAlpha()) pic else Bitmap.createBitmap(pic.width, pic.height, Bitmap.Config.ARGB_8888).also { Canvas(it).run { drawColor(Color.rgb(12, 12, 16)); drawBitmap(pic, 0f, 0f, null) } }
+        val to = File(dir, "${UUID.randomUUID()}.jpg")
+        to.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 84, it) }
+        val wide = flat.width > flat.height * 1.1f
+        Pic(nameFrom(called(uri)), "file://${to.path}", if (wide) null else "50% 25%", wide = wide)
+    }
+
+    private fun called(uri: Uri): String =
+        runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+
+    private companion object { const val LONGEST = 1200 }
+}

@@ -12,9 +12,6 @@ keystore.properties
 !.dev.vars.example
 .wrangler/
 dist/
-web/public/e/
-web/public/logo/
-web/lib/logos.json
 worker-configuration.d.ts
 *.p12
 *.pem

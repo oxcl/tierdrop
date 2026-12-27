@@ -1,6 +1,5 @@
 package com.tierdrop.app.ui
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -11,51 +10,40 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,505 +51,434 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.lifecycleScope
-import coil3.compose.AsyncImage
-import com.tierdrop.app.DraftItem
+import androidx.core.net.toUri
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.size.Size
 import com.tierdrop.app.AppModel
 import com.tierdrop.app.BuildConfig
-import com.tierdrop.app.Daily
-import com.tierdrop.app.Draft
-import com.tierdrop.app.Item
-import com.tierdrop.app.ListCard
+import com.tierdrop.app.Game
+import com.tierdrop.app.MINE
 import com.tierdrop.app.Me
-import com.tierdrop.app.Mood
-import com.tierdrop.app.Result
+import com.tierdrop.app.PhotoSet
+import com.tierdrop.app.Pic
 import com.tierdrop.app.Screen
-import com.tierdrop.app.engine.GAMES
-import com.tierdrop.app.engine.MAX_ITEMS
-import com.tierdrop.app.engine.MIN_ITEMS
+import com.tierdrop.app.Shared
 import com.tierdrop.app.say
-import java.io.File
-import java.time.Duration
-import java.time.Instant
-import kotlinx.coroutines.delay
+import com.tierdrop.app.together
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun App(m: AppModel) {
+    val fx = remember { Fx() }
+    val states = rememberSaveableStateHolder()
     BackHandler(m.stack.size > 1) { m.back() }
-    val kept = rememberSaveableStateHolder()
-    AnimatedContent(m.stack.last(), transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "screen", contentKey = { it.toString() }) { s ->
-        // Remembers where each page was scrolled to, and that a winner was already revealed.
-        kept.SaveableStateProvider(s.toString()) { when (s) {
-            Screen.Home -> Home(m)
-            Screen.Create -> Create(m)
-            Screen.You -> You(m)
-            is Screen.List -> ListScreen(m, s)
-            is Screen.Play -> PlayScreen(m, s.game)
-            is Screen.Party -> PartyScreen(m, s.code)
-            is Screen.Result -> ResultScreen(m, s)
-        } }
-    }
-}
-
-// --- shared pieces ---------------------------------------------------------------------------
-
-internal sealed interface Load<out T> {
-    data object Busy : Load<Nothing>
-    data class Bad(val why: String) : Load<Nothing>
-    data class Ok<T>(val value: T) : Load<T>
-}
-
-/** Loads something, showing progress and a retry button until it's there. */
-@Composable
-internal fun <T> Loader(key: Any, fetch: suspend () -> T, back: AppModel? = null, content: @Composable (T) -> Unit) {
-    var state by remember(key) { mutableStateOf<Load<T>>(Load.Busy) }
-    var tries by remember(key) { mutableIntStateOf(0) }
-    LaunchedEffect(key, tries) {
-        state = Load.Busy
-        state = try { Load.Ok(fetch()) } catch (e: Exception) { Load.Bad(e.say()) }
-    }
-    if (back != null && state !is Load.Ok) Box(Modifier.statusBarsPadding().padding(4.dp)) { Cross("Back") { back.back() } }
-    when (val s = state) {
-        Load.Busy -> Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(60.dp), Alignment.Center) { Bobbing(110, Mood.Wow) }
-        is Load.Bad -> Column(Modifier.fillMaxWidth().safeDrawingPadding().padding(30.dp, 60.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
-            Drip(110.dp, Mood.Cry)
-            Title(s.why, size = 22, align = TextAlign.Center)
-            Btn("Try again") { tries++ }
+    CompositionLocalProvider(LocalFx provides fx) {
+        Box(Modifier.fillMaxSize().background(C.bg).pointerInput(Unit) {
+            // Sparks fly from the finger, whoever it touched.
+            awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) fx.finger = e.changes[0].position / density } }
+        }) {
+            val shake = remember { Animatable(0f) }
+            LaunchedEffect(fx.hits) { if (fx.hits > 0) for (x in listOf(-1f, .7f, -.4f, 0f)) shake.animateTo(x * fx.force, tween(55)) }
+            val s = m.stack.last()
+            Box(Modifier.fillMaxSize().graphicsLayer { translationX = shake.value * density; translationY = shake.value * density / 2 }) {
+                states.SaveableStateProvider("${m.stack.size}$s".hashCode()) {
+                    when (s) {
+                        Screen.Home -> Home(m)
+                        Screen.Create -> Create(m)
+                        Screen.You -> You(m)
+                        Screen.Credits -> Credits(m)
+                        is Screen.Play -> key(s.key) { Play(m, s, fx) }
+                        is Screen.Result -> Opened(m, s.id)
+                        is Screen.Tug -> Tug(m, s, fx)
+                    }
+                }
+            }
+            fx.Layer()
         }
-        is Load.Ok -> content(s.value)
     }
 }
 
-/** A scrolling page with a full-colour top and a rounded sheet below it. */
+/** Gets a set's photos ready before anyone needs them. Everyone's first photo comes first. The others wait on the phone. */
 @Composable
-internal fun PosterPage(m: AppModel, id: String, top: @Composable ColumnScope.() -> Unit, onBack: () -> Unit = { m.back() }, content: @Composable ColumnScope.() -> Unit) {
-    val (color, edge) = C.poster(id)
-    LightBars(true)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().background(color)) {
-            Rays(edge.copy(alpha = .55f), Modifier.matchParentSize())
-            Box(Modifier.statusBarsPadding().padding(4.dp)) { Cross("Back", Color.White, onBack) }
-            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(20.dp, 30.dp, 20.dp, 64.dp), horizontalAlignment = Alignment.CenterHorizontally, content = top)
-        }
-        Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).fillMaxWidth().pull(40.dp).clip(RoundedCornerShape(36.dp, 36.dp)).background(C.bg).padding(horizontal = 18.dp).padding(top = 18.dp).navigationBarsPadding().imePadding(), content = content)
-    }
-}
-
-/** Slides something up over what's above it, without leaving a hole below. */
-private fun Modifier.pull(by: androidx.compose.ui.unit.Dp) = layout { box, limits ->
-    val p = box.measure(limits)
-    layout(p.width, p.height - by.roundToPx()) { p.place(0, -by.roundToPx()) }
-}
-
-/** White status bar icons while a coloured page is showing. */
-@Composable
-internal fun LightBars(white: Boolean) {
-    val view = LocalView.current
-    val night = C.dark
-    DisposableEffect(white, night) {
-        val bars = WindowCompat.getInsetsController((view.context as Activity).window, view)
-        bars.isAppearanceLightStatusBars = !white && !night
-        onDispose { bars.isAppearanceLightStatusBars = !night }
-    }
-}
-
-/** A scrolling page with a back button. */
-@Composable
-internal fun Page(m: AppModel, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-    Column(Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
-        Box(Modifier.offset(x = (-14).dp)) { Cross("Back") { m.back() } }
-        content()
-        Box(Modifier.height(30.dp))
+fun Warm(set: PhotoSet?) {
+    val context = LocalContext.current
+    LaunchedEffect(set?.id) {
+        val loader = SingletonImageLoader.get(context)
+        fun ask(src: String) = ImageRequest.Builder(context).data(url(src)).size(Size.ORIGINAL)
+        set?.pics?.map { loader.enqueue(ask(it.src).build()) }?.forEach { it.job.await() }
+        for (s in set?.pics.orEmpty().flatMap { it.more }) loader.enqueue(ask(s.src).memoryCachePolicy(CachePolicy.DISABLED).build()).job.await()
     }
 }
 
 @Composable
-internal fun ItemRow(item: Item, title: String, note: String? = null, number: Int? = null, onClick: (() -> Unit)? = null, end: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        if (number != null) Title("$number", Modifier.width(30.dp).clip(RoundedCornerShape(9.dp)).background(if (number == 1) C.sun else Color.Transparent), 21, if (number == 1) C.ink else C.text, TextAlign.Center)
-        Sticker(item, Modifier.size(if (number != null && number <= 3) 80.dp else 62.dp))
-        Column(Modifier.weight(1f)) { Body(title, bold = true); if (note != null) Body(note, size = 14, color = C.muted) }
-        end()
-    }
-
-@Composable
-internal fun Ask(text: String, yes: String, onNo: () -> Unit, onYes: () -> Unit) = AlertDialog(
-    onNo, containerColor = C.card,
-    confirmButton = { Link(yes, color = C.bad, onClick = onYes) }, dismissButton = { Link("Cancel", onClick = onNo) },
-    text = { Body(text) },
-)
-
-@Composable
-internal fun Safety(m: AppModel, listId: String, authorId: String, author: String) {
-    var open by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    fun run(done: String, then: () -> Unit = {}, work: suspend () -> Unit) = scope.launch { note = try { work(); then(); done } catch (e: Exception) { e.say() } }
-    if (!open) return Box(Modifier.fillMaxWidth(), Alignment.Center) { Link("Report or block") { open = true; note = "" } }
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(18.dp)).background(C.soft).padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        if (note.isNotEmpty()) Body(note) else {
-            Body("What's wrong with this list?", bold = true)
-            for (r in listOf("Hateful or harassing", "Sexual or violent", "Uses someone's photo without consent", "Spam or something else"))
-                Btn(r, Modifier.fillMaxWidth(), Look.Quiet, small = true) { run("Thanks. We'll take a look.") { m.api.report("list", listId, r) } }
-            Btn("Report $author", Modifier.fillMaxWidth(), Look.Quiet, small = true) { run("Thanks. We'll take a look.") { m.api.report("user", authorId, "user reported") } }
-            Btn("Block $author", Modifier.fillMaxWidth(), Look.Quiet, small = true) { run("You won't see lists from $author any more.") { m.api.block(authorId) } }
-        }
-        Link("Close", Modifier.align(Alignment.CenterHorizontally)) { open = false }
-    }
+fun Bar(text: String, leave: () -> Unit, label: String = "Leave") = Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x80000000), Color.Transparent))).statusBarsPadding().height(48.dp)) {
+    Cross(label, onClick = leave)
+    Words(text, Modifier.align(Alignment.Center).padding(horizontal = 50.dp), 16, align = TextAlign.Center, lines = 1)
 }
 
-internal fun open(context: Context, intent: Intent): Boolean = try { context.startActivity(intent); true } catch (e: ActivityNotFoundException) { false }
+private fun share(context: Context, what: Intent) = try { context.startActivity(Intent.createChooser(what, null)) } catch (_: ActivityNotFoundException) {}
+fun send(context: Context, text: String) = share(context, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text))
 
-internal fun shareText(context: Context, text: String, picture: File? = null) {
-    val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text)
-    if (picture == null) send.type = "text/plain" else {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", picture)
-        send.setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).clipData = ClipData.newRawUri("", uri)
-    }
-    open(context, Intent.createChooser(send, null))
-}
-
-// --- home ------------------------------------------------------------------------------------
+// --- home ---------------------------------------------------------------------------------------
 
 @Composable
 private fun Home(m: AppModel) {
-    val h = m.home
-    var error by remember { mutableStateOf<String?>(null) }
-    var tries by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    // Runs again whenever the app or this page comes back, so yesterday's list never lingers.
-    LifecycleResumeEffect(tries) {
-        val job = lifecycleScope.launch { try { h.daily = m.api.daily() } catch (e: Exception) { e.say() } }
-        onPauseOrDispose { job.cancel() }
-    }
-    LaunchedEffect(h.search, h.sort, tries) {
-        val want = "${h.sort}/${h.search}/$tries"
-        if (h.showing == want) return@LaunchedEffect
-        if (h.search.isNotEmpty()) delay(300)
-        error = null
-        try {
-            val p = m.api.lists(h.sort, h.search, 0)
-            h.lists = p.lists
-            h.more = p.more
-            h.page = 0
-            h.showing = want
-        } catch (e: Exception) { error = e.say() }
-    }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Drip(32.dp)
-            Title("tierdrop", Modifier.weight(1f), 24)
-            Link("You", color = C.text) { m.open(Screen.You) }
-            Btn("Make a list", small = true) { m.open(Screen.Create) }
-        }
-        LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            val wide: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-            item(span = wide) {
-                Column(Modifier.padding(top = 6.dp)) {
-                    val d = h.daily
-                    if (d != null && h.search.isEmpty()) DailyCard(m, d) { error = it }
-                    else if (h.search.isEmpty()) Row(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                        Bobbing(92, Mood.Happy, crown = true)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Title("Tier lists you play", size = 32)
-                            Body("Quick games in, your ranking out. Then find out who disagrees.", size = 16, color = C.muted)
-                        }
-                    }
-                    val first = d?.list ?: h.lists?.firstOrNull()
-                    if (h.search.isEmpty() && first != null) PartyBar(m, first.id)
-                    Row(Modifier.padding(top = 22.dp, bottom = 6.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-                        for ((id, name) in listOf("hot" to "Hot", "new" to "New")) Box(
-                            Modifier.clickable(role = Role.Tab) { h.sort = id }.semantics { selected = h.sort == id }.drawBehind { if (h.sort == id) drawRect(C.sun, Offset(0f, size.height - 5.dp.toPx()), Size(size.width, 5.dp.toPx())) }.padding(vertical = 7.dp),
-                        ) { Title(name, color = if (h.sort == id) C.text else C.muted) }
-                        Field(h.search, { h.search = it }, "Search lists", Modifier.weight(1f), KeyboardOptions(imeAction = ImeAction.Search))
-                    }
-                }
-            }
-            val found = h.lists
-            if (error != null) item(span = wide) {
-                Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-                    Drip(100.dp, Mood.Cry)
-                    Title(error!!, size = 21, align = TextAlign.Center)
-                    Btn("Try again") { tries++ }
-                }
-            } else if (found == null) item(span = wide) { Box(Modifier.padding(40.dp), Alignment.Center) { Bobbing(72, Mood.Wow) } }
-            else {
-                if (found.isEmpty()) item(span = wide) {
-                    Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                        Drip(90.dp, Mood.Cry)
-                        Body(if (h.search.isEmpty()) "No lists yet. Make the first one." else "Nobody has ranked \"${h.search}\" yet.", align = TextAlign.Center)
-                    }
-                }
-                items(found, key = { it.id }) { ListTile(it) { m.open(Screen.List(it.id)) } }
-                if (h.more) item(span = wide) {
-                    Btn("More lists", look = Look.Quiet) {
-                        if (!busy) scope.launch {
-                            busy = true
-                            val asked = h.showing
-                            try {
-                                val p = m.api.lists(h.sort, h.search, h.page + 1)
-                                // The search may have changed while this was loading.
-                                if (h.showing == asked) {
-                                    h.page++
-                                    h.lists = (found + p.lists).distinctBy { it.id }
-                                    h.more = p.more
-                                }
-                            } catch (e: Exception) { error = e.say() } finally { busy = false }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ListTile(l: ListCard, onClick: () -> Unit) {
-    val (color, edge) = C.poster(l.id)
-    Chunky(onClick, Modifier.fillMaxWidth(), color, edge, outline = false, radius = 26.dp) {
-        Column(Modifier.fillMaxWidth().padding(12.dp, 10.dp, 12.dp, 14.dp)) {
-            Fan(l.items)
-            Title(l.title, Modifier.padding(top = 8.dp, bottom = 4.dp).heightIn(min = 44.dp), 19, Color.White)
-            Body("${l.count} item${if (l.count == 1) "" else "s"}${if (l.players > 0) " · ${l.players} played" else ""}", size = 14, color = Color.White)
-        }
-    }
-}
-
-/** The one list everybody plays today. */
-@Composable
-private fun DailyCard(m: AppModel, d: Daily, onError: (String) -> Unit) {
-    val (color, edge) = C.poster(d.list.id)
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    val minutes = remember(d) { Duration.between(Instant.now(), Instant.parse(d.endsAt)).toMinutes().coerceAtLeast(0) }
-    Box(Modifier.fillMaxWidth().padding(bottom = 7.dp).drawBehind { drawRoundRect(edge, Offset(0f, 7.dp.toPx()), size, CornerRadius(32.dp.toPx())) }.clip(RoundedCornerShape(32.dp)).background(color)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth > 600.dp
-            Rays(edge.copy(alpha = .6f), Modifier.matchParentSize(), if (wide) Offset(.76f, .5f) else Offset(.5f, .3f))
-            if (wide) Fan(d.list.items, Modifier.align(Alignment.CenterEnd).padding(end = 40.dp).width(380.dp))
-            Column(Modifier.padding(if (wide) 40.dp else 22.dp, if (wide) 44.dp else 16.dp, 22.dp, if (wide) 48.dp else 24.dp)) {
-                if (!wide) Fan(d.list.items, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 270.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Title("Today's drop", size = 20, color = Color.White)
-                    Box(Modifier.clip(CircleShape).background(Color.White).padding(12.dp, 3.dp)) { Title(if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m left" else "${minutes}m left", size = 15, color = C.ink) }
-                }
-                Title(d.list.title, Modifier.padding(vertical = 10.dp), 36, Color.White)
-                Body(if (d.playersToday > 1) "${d.playersToday} people ranked it today" else "One list a day, the same for everyone", color = Color.White)
-                Row(Modifier.padding(top = 18.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                    Btn(if (d.played != null) "See your result" else "Play today's list", look = Look.Sun, enabled = !busy) {
-                        if (d.played != null) m.open(Screen.Result(d.played)) else {
-                            busy = true
-                            scope.launch { try { m.play(m.api.list(d.list.id), null) } catch (e: Exception) { onError(e.say()) } finally { busy = false } }
-                        }
-                    }
-                    if (d.streak > 0) Row(verticalAlignment = Alignment.CenterVertically) { Icon3D("🔥", Modifier.size(44.dp)); Title("${d.streak} day${if (d.streak == 1) "" else "s"}", size = 19, color = Color.White) }
-                }
-            }
-        }
-    }
-}
-
-// --- one list --------------------------------------------------------------------------------
-
-@Composable
-private fun ListScreen(m: AppModel, s: Screen.List) {
+    val set = m.set
     val context = LocalContext.current
-    Loader(s.id, { m.api.list(s.id) }, m) { l ->
-        val order = l.crowd ?: l.items.indices.toList()
-        PosterPage(m, l.id, {
-            if (s.new) Tag("It's live! Play it first, then send it around.", Modifier.padding(top = 20.dp), 17)
-            Fan(order.map { l.items[it] }, Modifier.widthIn(max = 330.dp))
-            Title(l.title, size = 40, color = Color.White, align = TextAlign.Center)
-            Body("by ${l.author} · ${l.items.size} items · ${if (l.players > 0) "${l.players} played" else "be the first to play"}", Modifier.padding(vertical = 10.dp), color = Color.White, align = TextAlign.Center)
-            Row(Modifier.padding(top = 10.dp).widthIn(max = 440.dp), Arrangement.spacedBy(12.dp)) {
-                Btn("Play", Modifier.weight(1f), Look.Sun) { m.play(l, null) }
-                StartParty(m, l.id, "Play together", Modifier.weight(1.2f), Look.Quiet)
+    Warm(set)
+    LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Words("tierdrop", size = 21)
+                    Row { Tap({ m.sounds.toggle() }, Modifier.height(48.dp).padding(horizontal = 12.dp)) { Words(if (m.sounds.on) "Sound on" else "Sound off", size = 15, color = C.faint) }; Tap({ m.open(Screen.You) }, Modifier.height(48.dp).padding(start = 8.dp)) { Words("You") } }
+                }
+                Words("Pick your people.\nPick a game.", size = 34)
             }
-            Box(Modifier.padding(top = 12.dp)) {
-                Btn("Share list", look = Look.Glass, small = true) { shareText(context, "${l.title}: what's your number one? ${BuildConfig.BASE_URL}/l/${l.id}") }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), Arrangement.spacedBy(9.dp)) {
+                Tap({ m.open(Screen.Create) }, Modifier.size(116.dp, 146.dp).clip(RoundedCornerShape(16.dp)).background(C.glass)) {
+                    Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { Words("+ My photos", size = 17, align = TextAlign.Center); Words("Play them, or send them around", size = 13, color = C.faint, align = TextAlign.Center) }
+                }
+                // Somebody's set that isn't in the row, because only people with the link know it.
+                val extra = set?.takeIf { s -> s.id != MINE && m.ours.none { it.id == s.id } && m.others.none { it.id == s.id } }
+                val cards = listOfNotNull(extra?.let { it.id to it.pics[0].copy(name = it.title) }, m.mine?.let { MINE to it.pics[0].copy(name = it.title) }) +
+                    m.ours.map { it.id to it.pics[0].copy(name = it.title) } + m.others.map { it.id to Pic.of(it.title, listOf(it.cover)) }
+                for ((id, pic) in cards) {
+                    val on = set?.id == id
+                    Tap({ m.sounds.play("tap"); m.choose(id) }, Modifier.size(116.dp, 146.dp).clip(RoundedCornerShape(16.dp)).then(if (on) Modifier.border(4.dp, C.pink, RoundedCornerShape(16.dp)) else Modifier).semantics { selected = on }, pic.name) { Photo(pic.copy(more = emptyList(), wide = false), Modifier.fillMaxSize(), 16) }
+                }
             }
-        }) {
-            Title(if (l.crowd != null) "The crowd's ranking" else "What's in it", Modifier.padding(top = 10.dp, bottom = 4.dp), 24)
-            if (l.crowd != null) Body("Play before you peek, if you can.", Modifier.padding(bottom = 6.dp), 15, C.muted)
-            order.forEachIndexed { pos, k -> ItemRow(l.items[k], l.items[k].name, number = if (l.crowd != null) pos + 1 else null) }
-            Title("Games in this list", Modifier.padding(top = 26.dp, bottom = 12.dp), 24)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (g in l.games) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(C.soft).padding(6.dp, 4.dp, 14.dp, 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon3D(GAME_INFO.getValue(g).icon, Modifier.size(36.dp)); Body(GAME_INFO.getValue(g).name, size = 16) }
+        }
+        if (set != null && (set.author != null || set.id == MINE)) item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Words(set.title, size = 20)
+                    Words(if (set.id == MINE) "Only on this phone" else "by ${if (set.author == "Guest") "someone" else set.author} · ${set.pics.size} photos", size = 14, color = C.faint)
+                }
+                if (set.id == MINE) Btn("Get a link", quiet = true) { m.open(Screen.Create) }
+                else Btn("Share", quiet = true) { send(context, "${set.title}: who's your number one? ${BuildConfig.BASE_URL}/set/${set.id}") }
             }
-            Safety(m, l.id, l.authorId, l.author)
-            Box(Modifier.height(24.dp))
+        }
+        m.note?.let { n -> item(span = { GridItemSpan(maxLineSpan) }) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Words(n, color = C.gold); if (set == null) Btn("Try again", quiet = true) { m.load() } } } }
+        if (set != null) {
+            itemsIndexed(Game.entries) { k, g ->
+                val short = set.pics.size < g.min
+                GameCard(set.pics[(k * 2 + 1) % set.pics.size], g.title, if (short) "Needs ${g.min} photos" else g.line, enabled = !short) { m.sounds.play("swoosh"); m.play(set, g) }
+            }
+            if (set.id != MINE) item { GameCard(set.pics[15 % set.pics.size], "Tug of war", "Every phone's a pair of hands. Tap like mad.", live = true) { m.sounds.play("swoosh"); m.tug(set.id) } }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                if (set.authorId != null) Safety(m, set)
+                else if (set.id != MINE) Tap({ m.open(Screen.Credits) }, Modifier.height(48.dp)) { Words("Photo credits", size = 14, color = C.faint) }
+            }
         }
     }
 }
 
-// --- making a list ---------------------------------------------------------------------------
+@Composable
+private fun GameCard(pic: Pic, title: String, line: String, enabled: Boolean = true, live: Boolean = false, onClick: () -> Unit) =
+    Tap(onClick, Modifier.height(176.dp).fillMaxWidth().graphicsLayer { alpha = if (enabled) 1f else .4f }.clip(RoundedCornerShape(18.dp)), title, enabled) {
+        Photo(pic.copy(wide = false), Modifier.fillMaxSize(), 0)
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .2f to Color.Transparent, .8f to Color(0xD8000000))).padding(12.dp), Arrangement.Bottom) { Words(title, size = 20); Words(line, size = 13, color = Color(0xD9FFFFFF)) }
+        if (live) Pill("Live", Modifier.align(Alignment.TopEnd).padding(10.dp), Color(0xFFFF3B30))
+    }
+
+/** What Google Play wants for anything people can publish: ways to report and to block. */
+@Composable
+private fun Safety(m: AppModel, set: PhotoSet) {
+    var open by remember(set.id) { mutableStateOf(false) }
+    var note by remember(set.id) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun act(said: String, work: suspend () -> Unit) = scope.launch { note = try { work(); said } catch (e: Exception) { e.say() }; open = false }
+    Column {
+        Tap({ open = true }, Modifier.height(48.dp)) { Words("Report or block", size = 14, color = C.faint) }
+        if (note.isNotEmpty()) Words(note, color = C.gold, size = 14)
+    }
+    if (open) AlertDialog({ open = false }, containerColor = C.sheet, title = { Words("What's wrong with this set?", size = 20) }, confirmButton = {}, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (r in listOf("Sexual or violent", "Hate or harassment", "Someone's private photos", "Spam")) Btn(r, Modifier.fillMaxWidth(), quiet = true) { act("Thanks, we'll look at it.") { m.api.report("set", set.id, r) } }
+            Btn("Block whoever made it", Modifier.fillMaxWidth(), quiet = true) { act("You won't see sets from them any more.") { m.api.block(set.authorId!!); m.load() } }
+        }
+    })
+}
+
+@Composable
+private fun Credits(m: AppModel) = Page("Photo credits", m::back) {
+    val context = LocalContext.current
+    for (p in m.ours.flatMap { it.pics }) for (s in p.shots) Tap({ s.page?.let { browse(context, it) } }, Modifier.fillMaxWidth(), give = 1f) { Words("${p.name}: ${s.by}, ${s.licence}", Modifier.fillMaxWidth().padding(vertical = 5.dp), 13, C.faint) }
+}
+
+private fun browse(context: Context, url: String) = try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } catch (_: ActivityNotFoundException) {}
+
+@Composable
+private fun Page(title: String, leave: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().statusBarsPadding().imePadding(), Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+        Cross("Back", Modifier.padding(start = 4.dp), leave)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 20.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
+            Words(title, size = 34)
+            content()
+        }
+    }
+}
+
+// --- playing ------------------------------------------------------------------------------------
+
+private class Over(val outcome: List<List<Int>>, val deal: List<Int>)
+
+@Composable
+private fun Play(m: AppModel, s: Screen.Play, fx: Fx) {
+    var over by remember { mutableStateOf<Over?>(null) }
+    var saved by remember { mutableStateOf<Shared?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var tries by remember { mutableIntStateOf(0) }
+    val o = over
+    val mine = s.set.id == MINE
+    LaunchedEffect(o, tries) {
+        if (o == null || mine) return@LaunchedEffect
+        failed = false
+        try { saved = m.api.save(s.set.id, s.game, o.deal, o.outcome) } catch (e: Exception) { e.say(); failed = true }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (o == null) Playing(s.game, remember { Deal(s.pics, s.vs != null, m.sounds, fx) { rows, dealt ->
+            if (over != null) return@Deal
+            val at = s.set.pics.withIndex().associate { (k, p) -> p.src to k }
+            over = Over(rows.map { (p, v) -> listOf(at.getValue(p.src), v) }, dealt.map { at.getValue(it.src) })
+            m.sounds.play("win"); m.sounds.buzz(30, 50, 30, 50, 90); fx.party()
+        } })
+        else Ending(s.game, s.set, o.outcome, saved?.crowd, vs = s.vs) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val r = saved
+                if (r != null) Share(m, r) else if (mine) Btn("Get a link", Modifier.fillMaxWidth()) { m.replace(Screen.Create) } else Btn(if (failed) "Not saved. Try again" else "Share", Modifier.fillMaxWidth(), enabled = failed) { tries++ }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Again", Modifier.weight(1f), quiet = true) { m.sounds.play("swoosh"); m.again(s) }; Btn("Games", Modifier.weight(1f), quiet = true) { m.home() } }
+            }
+        }
+        Bar(s.game.title, m::back)
+    }
+}
+
+/** Sends the link along, or its picture. The first time it asks for a name, so friends know whose it is. */
+@Composable
+private fun Share(m: AppModel, r: Shared) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf(if (r.name == "Guest") "" else r.name) }
+    var note by remember { mutableStateOf<String?>(null) }
+    val link = "${BuildConfig.BASE_URL}/r/${r.id}"
+    fun go() = scope.launch {
+        val named = asking
+        asking = false
+        // Half a second at most: the share sheet shouldn't wait for a slow network.
+        if (named && name.isNotBlank()) withTimeoutOrNull(1500) { runCatching { m.api.rename(name) } }
+        send(context, "${Game.of(r.game)?.title}: ${r.set.title}. What would you pick? $link")
+    }
+    if (asking) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field(name, { name = it.take(24) }, "Your name", Modifier.weight(1f), KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Send), KeyboardActions { go() })
+        Btn("Share") { go() }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Btn("Share", Modifier.weight(1f)) { m.sounds.play("tap"); if (name.isEmpty()) asking = true else go() }
+        Btn(note ?: "Picture", Modifier.weight(1f), quiet = true) {
+            scope.launch {
+                note = "One moment…"
+                note = try {
+                    val file = FileProvider.getUriForFile(context, "${context.packageName}.files", m.api.card(r.id))
+                    share(context, Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, file).putExtra(Intent.EXTRA_TEXT, link).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, file) })
+                    null
+                } catch (e: Exception) { e.say(); "Try again" }
+            }
+        }
+    }
+}
+
+/** A finished game someone sent around. */
+@Composable
+private fun Opened(m: AppModel, id: String) {
+    var r by remember { mutableStateOf<Shared?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tries) { note = null; try { r = m.api.result(id) } catch (e: Exception) { note = e.say() } }
+    val it = r
+    val game = Game.of(it?.game)
+    Warm(it?.set)
+    Box(Modifier.fillMaxSize()) {
+        if (it != null && game != null) Ending(game, it.set, it.outcome, it.crowd, it.name) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("My turn", Modifier.weight(1f)) { m.sounds.play("swoosh"); m.replace(Screen.Play(it.set, game, it.deal.map { k -> it.set.pics[k] }, it)) }
+                Btn("Other games", Modifier.weight(1f), quiet = true) { m.home(); m.choose(it.set.id) }
+            }
+        } else Column(Modifier.align(Alignment.Center).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+            Words(note ?: "One moment…", align = TextAlign.Center)
+            if (note != null) Btn("Try again", quiet = true) { tries++ }
+        }
+        Bar(game?.let { g -> "${g.title}: ${it!!.set.title}" }.orEmpty(), m::back)
+    }
+}
+
+// --- your own photos ----------------------------------------------------------------------------
+
+private const val MOST = 64
+private const val SHOTS = 6
 
 @Composable
 private fun Create(m: AppModel) {
-    val d = m.draft
-    val uris = LocalUriHandler.current
-    var targetId by rememberSaveable { mutableStateOf<String?>(null) }
-    val target = d.items.find { it.id == targetId }
-    val one = rememberLauncherForActivityResult(PickVisualMedia()) { uri: Uri? -> d.items.find { it.id == targetId }?.let { t -> uri?.let { m.upload(t, it) } } }
-    val many = rememberLauncherForActivityResult(PickMultipleVisualMedia(MAX_ITEMS)) { m.drop(it) }
-    Page(m) {
-        Title("Make a list worth fighting over", size = 34)
-        Title("Title", Modifier.padding(top = 20.dp, bottom = 8.dp), 19)
-        Field(d.title, { d.title = it.take(60) }, "Best pizza toppings", keys = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next))
-        Row(Modifier.padding(top = 22.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Title("Items", size = 19)
-            Body("${d.items.size} of $MAX_ITEMS", size = 14, color = C.muted)
+    val scope = rememberCoroutineScope()
+    var pics by remember { mutableStateOf(m.mine?.pics.orEmpty()) }
+    var title by remember { mutableStateOf(m.mine?.title?.takeIf { it != "My photos" }.orEmpty()) }
+    var open by remember { mutableStateOf<Int?>(null) }
+    var everyone by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    /** Kept with every change, so nothing gets lost when the app is closed halfway. */
+    fun change(next: List<Pic>, name: String = title) {
+        pics = next; title = name
+        m.keep(if (next.size < 4) null else PhotoSet(MINE, name.trim().ifEmpty { "My photos" }, pics = next))
+    }
+    fun read(uris: List<Uri>, then: (List<Pic>) -> Unit) = scope.launch {
+        if (uris.isEmpty()) return@launch
+        busy = true
+        var bad = 0
+        val got = uris.mapIndexedNotNull { k, u ->
+            if (uris.size > 4) note = "$k of ${uris.size}…"
+            try { m.own.add(u) } catch (e: Exception) { e.say(); bad++; null }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Not single-line, so that pasting a whole list keeps its line breaks.
-            Field(d.text, { if ('\n' in it) m.add(it) else d.text = it }, "Pineapple", Modifier.weight(1f), KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), KeyboardActions { m.add(d.text) }, single = false)
-            Btn("Add", small = true, enabled = d.text.isNotBlank() && d.items.size < MAX_ITEMS) { m.add(d.text) }
+        busy = false
+        note = if (bad > 0) "$bad couldn't be read." else null
+        then(got)
+    }
+    val pick = rememberLauncherForActivityResult(PickMultipleVisualMedia(MOST)) { read(it) { got ->
+        val all = pics + together(got)
+        if (all.size > MOST) note = "$MOST is the most that fit."
+        change(all.take(MOST))
+    } }
+    val more = rememberLauncherForActivityResult(PickMultipleVisualMedia(SHOTS)) { read(it) { got ->
+        val k = open ?: return@read
+        change(pics.toMutableList().also { l -> l[k] = Pic.of(l[k].name, (l[k].shots + got.flatMap { g -> g.shots }).take(SHOTS)) })
+    } }
+    val images = PickVisualMediaRequest(PickVisualMedia.ImageOnly)
+
+    val at = open
+    val one = at?.let { pics.getOrNull(it) }
+    BackHandler(one != null) { open = null }
+    if (one != null) return Page(one.name.ifEmpty { "No name yet" }, { open = null }) {
+        fun set(p: Pic) = change(pics.toMutableList().also { it[at] = p })
+        for (row in (one.shots + null).take(SHOTS).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (s in row) Box(Modifier.weight(1f).height(210.dp).clip(RoundedCornerShape(14.dp))) {
+                if (s == null) { Plus(if (busy) "One moment…" else "+ More of this one") { more.launch(images) }; return@Box }
+                Photo(Pic.of("", listOf(s)), Modifier.fillMaxSize(), 0)
+                if (one.shots.size > 1) Cross("Remove this photo", Modifier.align(Alignment.TopEnd)) { set(Pic.of(one.name, one.shots - s)) }
+                if (s != one.shots[0]) Tap({ set(Pic.of(one.name, listOf(s) + (one.shots - s))) }, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(C.shade)) { Words("Show first", size = 14) }
+            }
+            if (row.size == 1) Box(Modifier.weight(1f))
         }
-        Btn("Add photos", Modifier.fillMaxWidth().padding(top = 10.dp), Look.Quiet, d.items.size < MAX_ITEMS, small = true) { many.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-        Body("Type a name and we'll find a sticker or logo for it. Or add photos, as many as you like. Transparent PNGs become cut-out stickers. You can paste a whole list, one per line.", Modifier.padding(vertical = 10.dp), 15, C.muted)
-        for (row in d.items.chunked(3)) Row(Modifier.padding(bottom = 10.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
-            for (x in row) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(C.soft)) {
-                val label = x.name.ifEmpty { "this picture" }
-                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { targetId = x.id }.semantics { contentDescription = "Change $label" }.padding(10.dp, 14.dp, 10.dp, 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                    DraftSticker(x, Modifier.padding(top = 14.dp).fillMaxWidth(.84f))
-                    if (x.name.isEmpty()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(C.blue).padding(10.dp, 3.dp)) { Body("Name it", size = 15, color = Color.White, bold = true) }
-                    else Body(x.name, size = 15, align = TextAlign.Center)
-                }
-                Box(Modifier.align(Alignment.TopEnd)) { Cross("Remove $label") { d.items.remove(x) } }
+        Field(one.name, { set(one.copy(name = it.take(40))) }, "Name (you can leave it out)", keys = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done), actions = KeyboardActions { open = null })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("Remove", Modifier.weight(1f), quiet = true) { change(pics - one); open = null }; Btn("Done", Modifier.weight(1f)) { open = null } }
+    }
+
+    Page("Your own photos", m::back) {
+        val short = pics.size < 4
+        Words(if (pics.isEmpty()) "Pick at least four. People, cars, sandwiches, anything." else "Tap one to name it, or to add more photos of the same one.", color = C.faint, size = 15)
+        for (row in (listOf<Int?>(null) + pics.indices).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in row) Box(Modifier.weight(1f).height(140.dp).clip(RoundedCornerShape(14.dp))) {
+                if (k == null) Plus(if (busy) "One moment…" else "+ Photos") { pick.launch(images) }
+                else Tap({ open = k }, Modifier.fillMaxSize(), pics[k].name.ifEmpty { "Photo ${k + 1}" }) { Photo(pics[k], Modifier.fillMaxSize()); if (pics[k].more.isNotEmpty()) Pill("${pics[k].shots.size}", Modifier.align(Alignment.TopEnd).padding(6.dp)) }
             }
             repeat(3 - row.size) { Box(Modifier.weight(1f)) }
         }
-        if (target != null) key(target.id) {
-            var name by rememberSaveable { mutableStateOf(target.name) }
-            // After one nameless picture comes the next, so a whole batch is named in one go.
-            val next = d.items.find { it.name.isEmpty() && it.id != target.id }
-            val done = { m.rename(target, name); targetId = if (target.name.isEmpty()) null else next?.id }
-            AlertDialog(
-                { m.rename(target, name); targetId = null }, containerColor = C.card,
-                confirmButton = { Btn(if (next != null && name.isNotBlank()) "Next" else "Done", small = true, onClick = done) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                        DraftSticker(target, Modifier.size(150.dp))
-                        Field(name, { name = it.take(40) }, "Name it", keys = KeyboardOptions(KeyboardCapitalization.Words, imeAction = if (next != null) ImeAction.Next else ImeAction.Done), actions = KeyboardActions { done() })
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Btn(if (target.image != null && target.mine) "New photo" else "Photo", look = Look.Quiet, small = true, enabled = !target.busy) { m.rename(target, name); one.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-                            Field("", { typed -> Draft.emojiIn(typed)?.let { target.emoji = it; target.image = null; target.mine = true } }, "Emoji", Modifier.weight(1f))
-                        }
-                    }
-                },
-            )
-        }
-        Title("Games", Modifier.padding(top = 20.dp), 19)
-        Body("Players get a mix of the ones you pick. More variety gives sharper rankings.", Modifier.padding(vertical = 8.dp), 15, C.muted)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (g in GAMES) {
-                val info = GAME_INFO.getValue(g)
-                val on = g in d.games
-                Row(
-                    Modifier.fillMaxWidth().alpha(if (on) 1f else .6f).clip(RoundedCornerShape(16.dp)).background(if (on) C.soft else C.bg).border(2.dp, if (on) C.blue else C.line, RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Checkbox) { if (on) d.games.remove(g) else d.games.add(g) }.semantics { stateDescription = if (on) "On" else "Off" }.padding(8.dp, 6.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                ) {
-                    Icon3D(info.icon, Modifier.size(52.dp))
-                    Column { Body(info.name, size = 16, bold = true); Body(info.blurb, size = 14, color = C.muted) }
+        if (pics.isNotEmpty()) {
+            Btn(if (short) "${4 - pics.size} more to go" else "Play now", Modifier.fillMaxWidth(), enabled = !short && !busy) { m.home() }
+            Words("Playing keeps them on this phone.", size = 14, color = C.faint)
+            Words("Send it to friends", Modifier.padding(top = 14.dp), 22)
+            Field(title, { change(pics, it.take(60)) }, "What's it called?", keys = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Checkbox }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(everyone, { everyone = it }, colors = CheckboxDefaults.colors(C.pink, C.faint, Color.White))
+                Column { Words("Show it to everyone on the home screen", size = 15); Words("Otherwise only people with the link can open it", size = 13, color = C.faint) }
+            }
+            Btn(if (busy) note ?: "One moment…" else "Get a link", Modifier.fillMaxWidth(), quiet = true, enabled = !short && !busy) {
+                if (title.isBlank()) { note = "Give it a name first."; return@Btn }
+                busy = true
+                val total = pics.sumOf { it.shots.size }
+                scope.launch {
+                    try {
+                        val id = m.api.publish(PhotoSet(MINE, title, pics = pics), everyone) { note = "Sending $it of $total…" }
+                        m.published(id)
+                    } catch (e: Exception) { note = e.say(); busy = false }
                 }
             }
         }
-        d.error?.let { Body(it, Modifier.padding(top = 16.dp), color = C.bad) }
-        val twice = d.items.groupBy { it.name.trim().lowercase() }.values.find { it.size > 1 }?.first()?.name
-        val missing = when {
-            d.title.trim().length < 3 -> "Add a title"
-            d.items.size < MIN_ITEMS -> "Add ${MIN_ITEMS - d.items.size} more"
-            d.items.any { it.name.isBlank() } -> "Name every picture"
-            twice != null -> "\"$twice\" is in there twice"
-            d.games.isEmpty() -> "Pick a game"
-            else -> null
-        }
-        Btn(if (d.busy) "Publishing…" else missing ?: "Publish list", Modifier.fillMaxWidth().padding(top = 24.dp), enabled = missing == null && !d.busy && d.items.none { it.busy }) { m.publish() }
-        Link("Lists are public. By publishing you agree to the terms.", Modifier.fillMaxWidth()) { uris.openUri("${BuildConfig.BASE_URL}/terms") }
+        note?.takeIf { !busy }?.let { Words(it, color = C.gold) }
     }
 }
 
-/** An item while the list is being made. An upload shows the picture itself until its sticker is ready. */
 @Composable
-private fun DraftSticker(x: DraftItem, modifier: Modifier) = Box(modifier.aspectRatio(1f), Alignment.Center) {
-    val local = x.preview
-    if (local == null) Sticker(Item(x.name, x.emoji, x.image), Modifier.fillMaxSize())
-    else {
-        AsyncImage(local, null, Modifier.fillMaxSize(.94f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(4.dp).clip(RoundedCornerShape(17.dp)), contentScale = ContentScale.Crop)
-        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(C.ink).padding(8.dp, 3.dp)) { Body("Making…", size = 13, color = Color.White, bold = true) }
-    }
-}
+private fun Plus(text: String, onClick: () -> Unit) = Tap(onClick, Modifier.fillMaxSize().background(C.glass)) { Words(text, Modifier.padding(8.dp), align = TextAlign.Center) }
 
-// --- you -------------------------------------------------------------------------------------
+// --- you ----------------------------------------------------------------------------------------
 
 @Composable
 private fun You(m: AppModel) {
-    val uris = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    var version by remember { mutableIntStateOf(0) }
-    Page(m) {
-        Loader(version, { m.api.me() }) { me: Me ->
-            var name by remember { mutableStateOf(me.user.name) }
-            var note by remember { mutableStateOf("") }
-            var asking by remember { mutableStateOf<ListCard?>(null) }
-            var wiping by remember { mutableStateOf(false) }
-            fun run(done: String, work: suspend () -> Unit) = scope.launch { note = try { work(); done } catch (e: Exception) { e.say() } }
-            asking?.let { l -> Ask("Delete \"${l.title}\" and everyone's results for it?", "Delete", { asking = null }) { asking = null; run("") { m.api.deleteList(l.id); version++ } } }
-            if (wiping) Ask("Delete your profile, lists, pictures and results? This can't be undone.", "Delete", { wiping = false }) { wiping = false; run("") { m.api.deleteMe(); m.back() } }
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Bobbing(92, Mood.Happy)
-                    Column { Title(if (me.user.name == "Guest") "Hello, stranger" else "Hello, ${me.user.name}", size = 32); Body("${me.plays.size} ranked · ${me.lists.size} made", color = C.muted) }
-                }
-                Row(Modifier.padding(top = 18.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                    Field(name, { name = it.take(24) }, "Your name", Modifier.weight(1f))
-                    Btn("Save", small = true, enabled = name.isNotBlank()) { run("Name saved") { m.api.rename(name); version++ } }
-                }
-                Body(note, Modifier.padding(vertical = 6.dp), color = C.good)
-                Title("Your results", Modifier.padding(top = 10.dp, bottom = 6.dp), 22)
-                if (me.plays.isEmpty()) Body("Nothing yet. Pick a list and play it.", color = C.muted)
-                for (p in me.plays) ItemRow(p.winner, p.title, "Winner: ${p.winner.name}", onClick = { m.open(Screen.Result(p.id)) })
-                Title("Your lists", Modifier.padding(top = 24.dp, bottom = 6.dp), 22)
-                if (me.lists.isEmpty()) Body("No lists yet.", color = C.muted)
-                for (l in me.lists) ItemRow(l.items[0], l.title, "${l.players} played", onClick = { m.open(Screen.List(l.id)) }) { Cross("Delete ${l.title}") { asking = l } }
-                Row(Modifier.fillMaxWidth().padding(top = 30.dp), Arrangement.Center) {
-                    Link("Privacy") { uris.openUri("${BuildConfig.BASE_URL}/privacy") }
-                    Link("Terms") { uris.openUri("${BuildConfig.BASE_URL}/terms") }
-                }
-                Link("Delete all my data", Modifier.fillMaxWidth(), C.bad) { wiping = true }
+    val context = LocalContext.current
+    var me by remember { mutableStateOf<Me?>(null) }
+    var name by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    var sure by remember { mutableStateOf<Pair<String, suspend () -> Unit>?>(null) }
+    fun act(work: suspend () -> Unit) = scope.launch { note = null; try { work() } catch (e: Exception) { note = e.say() } }
+    suspend fun load() { me = m.api.me().also { if (it.user.name != "Guest") name = it.user.name } }
+    LaunchedEffect(Unit) { try { load() } catch (e: Exception) { note = e.say() } }
+    Page(me?.user?.name?.takeIf { it != "Guest" } ?: "You", m::back) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(name, { name = it.take(24) }, "Your name", Modifier.weight(1f), KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done))
+            Btn("Save", quiet = true) { act { m.api.rename(name); load(); note = "Name saved" } }
+        }
+        note?.let { Words(it, color = C.gold) }
+        val d = me ?: return@Page
+        if (d.sets.isNotEmpty()) {
+            Words("Your sets", Modifier.padding(top = 12.dp), 22)
+            Tiles(d.sets) { s ->
+                Tap({ m.home(); m.choose(s.id) }, Modifier.fillMaxSize(), s.title) { Photo(Pic.of(s.title, listOf(s.cover)), Modifier.fillMaxSize()) }
+                Cross("Delete ${s.title}", Modifier.align(Alignment.TopEnd)) { sure = "Delete \"${s.title}\", its photos and everyone's results for it?" to { m.api.deleteSet(s.id); load(); m.load() } }
             }
         }
+        Words("What you played", Modifier.padding(top = 12.dp), 22)
+        if (d.results.isEmpty()) Words("Nothing yet.", color = C.faint)
+        Tiles(d.results) { r -> Tap({ m.open(Screen.Result(r.id)) }, Modifier.fillMaxSize(), "${r.game}: ${r.set}") { Photo(r.top.copy(name = r.game, more = emptyList()), Modifier.fillMaxSize()) } }
+        Tap({ sure = "Delete your name, sets, photos and results? This can't be undone." to { m.api.deleteMe(); m.keep(null); m.home(); m.load() } }, Modifier.padding(top = 20.dp).height(48.dp)) { Words("Delete all my data", size = 15, color = C.bad) }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { for ((t, p) in listOf("Privacy" to "privacy", "Terms" to "terms")) Tap({ browse(context, "${BuildConfig.BASE_URL}/$p") }, Modifier.height(48.dp)) { Words(t, size = 14, color = C.faint) } }
+    }
+    sure?.let { (ask, work) -> AlertDialog({ sure = null }, containerColor = C.sheet, title = { Words(ask, size = 18) }, confirmButton = { Btn("Delete") { sure = null; act(work) } }, dismissButton = { Btn("Keep", quiet = true) { sure = null } }) }
+}
+
+@Composable
+private fun <T> Tiles(all: List<T>, tile: @Composable androidx.compose.foundation.layout.BoxScope.(T) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    for (row in all.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (x in row) Box(Modifier.weight(1f).height(140.dp).clip(RoundedCornerShape(14.dp))) { tile(x) }
+        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
     }
 }

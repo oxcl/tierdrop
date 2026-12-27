@@ -682,7 +682,8 @@
     "page": "https://commons.wikimedia.org/wiki/File:Samojed00.jpg",
     "by": "No machine-readable author provided. Pleple2000 assumed (based on copyright claims).",
     "licence": "CC BY-SA 3.0",
-    "tiny": "data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAACQBQCdASoTABQAPxF6s1QsJyQjKAqpgCIJZADCBYyAdWP/PGcQqf3VCcFqIWj1qGqZiMsaeAD9/Oyy99j2gjdYLqyQmNQXusjz2SGHFn+T5ZP6eDe7Ef8xdyzD1SEdnC8YqVVXHgh7mbHPFsWvPvWRiWyBZLHDPfQ3yuv2NkThS1+Jqq+bEZH63Tf18dOU61RuMDP1hpakAAAA"
+    "tiny": "data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAACQBQCdASoTABQAPxF6s1QsJyQjKAqpgCIJZADCBYyAdWP/PGcQqf3VCcFqIWj1qGqZiMsaeAD9/Oyy99j2gjdYLqyQmNQXusjz2SGHFn+T5ZP6eDe7Ef8xdyzD1SEdnC8YqVVXHgh7mbHPFsWvPvWRiWyBZLHDPfQ3yuv2NkThS1+Jqq+bEZH63Tf18dOU61RuMDP1hpakAAAA",
+    "wide": true
    },
    {
     "name": "Dalmatian",
@@ -727,7 +728,8 @@
     "page": "https://commons.wikimedia.org/wiki/File:Dog_niemiecki_%C5%BC%C3%B3%C5%82ty_LM980.jpg",
     "by": "Lilly M",
     "licence": "CC BY-SA 2.5",
-    "tiny": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAAAwBACdASoUABMAPxF+tlWsJ6SkqAgBgCIJYwAAIAAg0NNs78DjBsNsNWAA/kSZtPQVzZpx5hsXI5HR6Axx0Yj4Quyou6Xa/0Dakqq7cOEYhkNO6CILyFlfjfma810eIJ7C2qOVxnG1nEQtSrtj2Lo7oQT7N+AA"
+    "tiny": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAAAwBACdASoUABMAPxF+tlWsJ6SkqAgBgCIJYwAAIAAg0NNs78DjBsNsNWAA/kSZtPQVzZpx5hsXI5HR6Axx0Yj4Quyou6Xa/0Dakqq7cOEYhkNO6CILyFlfjfma810eIJ7C2qOVxnG1nEQtSrtj2Lo7oQT7N+AA",
+    "wide": true
    }
   ]
  },
