@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -60,10 +60,10 @@ import androidx.compose.ui.unit.sp
 import android.graphics.BitmapFactory
 import android.util.Base64
 import coil3.compose.AsyncImage
-import com.tierdrop.app.BuildConfig
-import com.tierdrop.app.Pic
-import com.tierdrop.app.R
-import com.tierdrop.app.Shot
+import com.zuzupick.app.BuildConfig
+import com.zuzupick.app.Pic
+import com.zuzupick.app.R
+import com.zuzupick.app.Shot
 
 object C {
     val bg = Color(0xFF0C0C10)

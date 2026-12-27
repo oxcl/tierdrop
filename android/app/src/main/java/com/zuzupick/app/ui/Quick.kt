@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -40,12 +40,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.tierdrop.app.ASKS
-import com.tierdrop.app.Game
-import com.tierdrop.app.Mark
-import com.tierdrop.app.Pic
-import com.tierdrop.app.WHEEL
-import com.tierdrop.app.askFrom
+import com.zuzupick.app.ASKS
+import com.zuzupick.app.Game
+import com.zuzupick.app.Mark
+import com.zuzupick.app.Pic
+import com.zuzupick.app.WHEEL
+import com.zuzupick.app.askFrom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

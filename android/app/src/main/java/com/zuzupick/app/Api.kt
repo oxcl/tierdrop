@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import android.content.Context
 import android.util.Log
@@ -129,7 +129,7 @@ class Api(private val context: Context) {
         http.newCall(Request("${BuildConfig.BASE_URL}/r/$id/card".toHttpUrl())).execute().use { res ->
             if (!res.isSuccessful) throw ApiException("Couldn't make the picture. Try again.", res.code)
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-            File(dir, "tierdrop.png").apply { outputStream().use { res.body.byteStream().copyTo(it) } }
+            File(dir, "zuzupick.png").apply { outputStream().use { res.body.byteStream().copyTo(it) } }
         }
     }
 
@@ -162,7 +162,7 @@ class Api(private val context: Context) {
     @Suppress("UNCHECKED_CAST")
     private suspend inline fun <reified T> call(method: String, path: String, body: RequestBody?): T {
         val text = request {
-            val req = Request.Builder().url("${BuildConfig.BASE_URL}/api$path").method(method, body).header("X-Tierdrop-App", "1")
+            val req = Request.Builder().url("${BuildConfig.BASE_URL}/api$path").method(method, body).header("X-ZuzuPick-App", "1").header("X-Tierdrop-App", "1")
             token?.let { req.header("Authorization", "Bearer $it") }
             http.newCall(req.build()).execute().use { res ->
                 val text = res.body.string()
@@ -177,8 +177,8 @@ class Api(private val context: Context) {
         try {
             work()
         } catch (e: IOException) {
-            Log.w("Tierdrop", "Request failed", e)
-            throw ApiException("Can't reach Tierdrop. Check your connection and try again.")
+            Log.w("ZuzuPick", "Request failed", e)
+            throw ApiException("Can't reach ZuzuPick. Check your connection and try again.")
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.foundation.Canvas

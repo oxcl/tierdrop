@@ -57,7 +57,7 @@ export function Share({ result }: { result: Shared }) {
   const say = (s: string) => { setNote(s); setTimeout(() => setNote(""), 1800); };
   const link = async () => {
     const text = `${result.set.title}: my number one is ${result.set.pics[result.best].name || "in here"}. Yours?`;
-    if (navigator.share) return void navigator.share({ title: "Tierdrop", text, url }).catch(() => {});
+    if (navigator.share) return void navigator.share({ title: "ZuzuPick", text, url }).catch(() => {});
     await navigator.clipboard.writeText(url).then(() => say("Link copied"), () => prompt("Copy this link", url));
   };
   const picture = async () => {
@@ -65,7 +65,7 @@ export function Share({ result }: { result: Shared }) {
     try {
       const res = await fetch(`/r/${result.id}/card`);
       if (!res.ok) throw 0;
-      const file = new File([await res.blob()], "tierdrop.png", { type: "image/png" });
+      const file = new File([await res.blob()], "zuzupick.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], text: url }).catch(() => {}));
       const href = URL.createObjectURL(file);
       Object.assign(document.createElement("a"), { href, download: file.name }).click();

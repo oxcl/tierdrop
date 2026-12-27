@@ -9,7 +9,7 @@ export const setUp = () => applyD1Migrations(env.DB, env.MIGRATIONS);
 export async function call(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, token = "", body?: unknown, headers: Record<string, string> = {}) {
   const res = await exports.default.fetch(new Request(`https://x/api${path}`, {
     method, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as any) : JSON.stringify(body),
-    headers: { "content-type": "application/json", "x-tierdrop-app": "1", ...(token && { authorization: `Bearer ${token}` }), ...headers },
+    headers: { "content-type": "application/json", "x-zuzupick-app": "1", ...(token && { authorization: `Bearer ${token}` }), ...headers },
   }));
   return { status: res.status, body: (await res.json()) as any, headers: res.headers };
 }

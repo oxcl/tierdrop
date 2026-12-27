@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

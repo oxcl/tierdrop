@@ -1,5 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Tierdrop is what ZuzuPick used to be called. The live Worker, its database, bucket and address still have that name.
   "name": "tierdrop",
   "main": "worker/index.tsx",
   "compatibility_date": "2026-12-01",

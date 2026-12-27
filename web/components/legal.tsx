@@ -5,7 +5,7 @@ export function Privacy() {
   return (
     <main className="page prose">
       <h1>Privacy</h1>
-      <p>Tierdrop works without an account, email or password.</p>
+      <p>ZuzuPick works without an account, email or password.</p>
       <h2>What we store</h2>
       <ul>
         <li>A random ID that keeps you signed in on this device. On the web it's a cookie.</li>
@@ -16,7 +16,7 @@ export function Privacy() {
       </ul>
       <p>We use your IP address briefly to limit abuse. We don't store it in our database.</p>
       <h2>Ads</h2>
-      <p>There are no ads yet. Once there are, they come from Google and keep Tierdrop free: AdSense on the website, AdMob in the app. Google and other companies it works with use cookies, your phone's advertising ID or similar storage on your device to show ads based on your earlier visits to this and other websites and apps. They also use them to count how often an ad was seen, and to stop fraud. They get your IP address, and which page or app you're on.</p>
+      <p>There are no ads yet. Once there are, they come from Google and keep ZuzuPick free: AdSense on the website, AdMob in the app. Google and other companies it works with use cookies, your phone's advertising ID or similar storage on your device to show ads based on your earlier visits to this and other websites and apps. They also use them to count how often an ad was seen, and to stop fraud. They get your IP address, and which page or app you're on.</p>
       <p>You can turn personalized ads off in Google's <a href="https://www.google.com/settings/ads" rel="noreferrer">Ads Settings</a> or in your phone's settings, and those of other companies at <a href="https://www.aboutads.info" rel="noreferrer">aboutads.info</a>. In some countries you're asked first, and you can change your answer later. Google explains <a href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">what it does with this data</a>.</p>
       <h2>Deleting your data</h2>
       <p>Open <a href="/me">You</a> and choose "Delete all my data". That removes your name, sets, photos and results right away. Anonymous totals stay.</p>
@@ -30,7 +30,7 @@ export function Terms() {
   return (
     <main className="page prose">
       <h1>Terms</h1>
-      <p>Anyone with the link to your set can play it and share it. You keep ownership of what you post and let us show it on Tierdrop.</p>
+      <p>Anyone with the link to your set can play it and share it. You keep ownership of what you post and let us show it on ZuzuPick.</p>
       <h2>Don't post</h2>
       <ul>
         <li>Hate, harassment or threats, including sets made to hurt private people.</li>

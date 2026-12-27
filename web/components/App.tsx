@@ -36,7 +36,7 @@ function Show({ view: v }: { view: View }) {
 export function App({ page, router, visit = 0 }: { page: Page; router: Router; visit?: number }) {
   return (
     <SiteContext value={{ router, site: page.site }}>
-      <nav className="top"><Link href="/"><img src="/icon.svg" alt="" width={24} height={28} />tierdrop</Link><span><Link className="make" href="/create">+ Create</Link><Link href="/me">You</Link></span></nav>
+      <nav className="top"><Link href="/"><img src="/icon.svg" alt="" width={24} height={28} />ZuzuPick</Link><span><Link className="make" href="/create">+ Create</Link><Link href="/me">You</Link></span></nav>
       <Show key={visit} view={page.view} />
       <footer className="foot"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></footer>
     </SiteContext>

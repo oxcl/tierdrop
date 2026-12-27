@@ -58,7 +58,7 @@ async function find(c: Ctx, path: string, search: string): Promise<{ page: Page;
   }
   const id = publisher(c.env);
   const ads = id ? { client: `ca-${id}`, slot: c.env.ADSENSE_SLOT, full: c.env.ADSENSE_FULL === "on" } : null;
-  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | Tierdrop` : "Tierdrop: who's your number one?", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
+  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | ZuzuPick` : "ZuzuPick: who's your number one?", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
 }
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -71,7 +71,7 @@ function head({ page, found }: { page: Page; found: Found }) {
     `<title>${escape(page.title)}</title>`, meta("description", found.description ?? DESCRIPTION, "name"), found.noindex ? meta("robots", "noindex", "name") : "",
     // How Google sees that this site belongs to that AdSense account.
     meta("google-adsense-account", page.site.ads?.client, "name"),
-    meta("og:site_name", "Tierdrop"), meta("og:type", "website"), meta("og:title", found.title ?? page.title), meta("og:description", found.description ?? DESCRIPTION),
+    meta("og:site_name", "ZuzuPick"), meta("og:type", "website"), meta("og:title", found.title ?? page.title), meta("og:description", found.description ?? DESCRIPTION),
     meta("og:image", image), ...(image ? [meta("og:image:width", "1200"), meta("og:image:height", "630"), meta("twitter:card", "summary_large_image", "name")] : []),
   ].join("");
 }
@@ -113,7 +113,7 @@ site.get("/tug/:code{[A-Z]{5}}/qr", (c) =>
 /** Lets Android verify that share links may open straight in the app. */
 site.get("/.well-known/assetlinks.json", (c) => {
   const prints = c.env.ANDROID_CERT_SHA256.split(",").map((s) => s.trim()).filter(Boolean);
-  return c.json(prints.length ? [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.tierdrop.app", sha256_cert_fingerprints: prints } }] : []);
+  return c.json(prints.length ? [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.zuzupick.app", sha256_cert_fingerprints: prints } }] : []);
 });
 site.get("/ads.txt", (c) => (publisher(c.env) ? c.text(`google.com, ${publisher(c.env)}, DIRECT, f08c47fec0942fa0\n`) : c.text("Not found", 404)));
 

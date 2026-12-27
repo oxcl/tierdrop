@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Tierdrop"
+rootProject.name = "ZuzuPick"
 include(":app")

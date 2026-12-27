@@ -1,6 +1,7 @@
 {
-  "name": "tierdrop-web",
+  "name": "zuzupick-web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "npm run build && wrangler d1 migrations apply DB --local && (vite build --watch --mode dev --logLevel warn & wrangler dev --infer-origin-from-routes=false)",

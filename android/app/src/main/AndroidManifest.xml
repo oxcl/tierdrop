@@ -4,10 +4,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:name=".TierdropApp"
+        android:name=".ZuzuPickApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@style/Theme.Tierdrop"
+        android:theme="@style/Theme.ZuzuPick"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
         android:enableOnBackInvokedCallback="true"

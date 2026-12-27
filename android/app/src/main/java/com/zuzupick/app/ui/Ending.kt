@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -39,15 +39,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.tierdrop.app.Game
-import com.tierdrop.app.Means
-import com.tierdrop.app.Pic
-import com.tierdrop.app.PhotoSet
-import com.tierdrop.app.Round
-import com.tierdrop.app.Shared
-import com.tierdrop.app.TIERS
-import com.tierdrop.app.alike
-import com.tierdrop.app.versus
+import com.zuzupick.app.Game
+import com.zuzupick.app.Means
+import com.zuzupick.app.Pic
+import com.zuzupick.app.PhotoSet
+import com.zuzupick.app.Round
+import com.zuzupick.app.Shared
+import com.zuzupick.app.TIERS
+import com.zuzupick.app.alike
+import com.zuzupick.app.versus
 
 private data class Tile(val pic: Pic, val label: String, val color: Color, val crowd: Int?)
 

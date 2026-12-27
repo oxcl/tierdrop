@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

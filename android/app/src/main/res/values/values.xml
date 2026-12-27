@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Tierdrop</string>
+    <string name="app_name">ZuzuPick</string>
     <color name="splash">#0C0C10</color>
     <color name="icon_bg">#FFC53D</color>
-    <style name="Theme.Tierdrop" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.ZuzuPick" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/splash</item>
     </style>
 </resources>

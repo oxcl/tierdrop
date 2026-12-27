@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -68,10 +68,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.tierdrop.app.Game
-import com.tierdrop.app.Pic
-import com.tierdrop.app.Sounds
-import com.tierdrop.app.TIERS
+import com.zuzupick.app.Game
+import com.zuzupick.app.Pic
+import com.zuzupick.app.Sounds
+import com.zuzupick.app.TIERS
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log2

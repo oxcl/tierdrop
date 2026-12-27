@@ -29,7 +29,7 @@ const one = (set: string, game: string, deal: number[], outcome: number[][]) => 
 
 describe("api", () => {
   it("keeps the browser token out of the response body", async () => {
-    const res = await call("POST", "/session", "", {}, { "x-tierdrop-app": "" });
+    const res = await call("POST", "/session", "", {}, { "x-zuzupick-app": "" });
     expect(res.body.token).toBeUndefined();
     expect(res.headers.get("set-cookie")).toMatch(/HttpOnly/i);
   });
@@ -185,7 +185,7 @@ describe("api", () => {
     const id = await make(token, { title: "</script><b>$& & co" });
     const get = (path: string) => exports.default.fetch(`https://x${path}`, { redirect: "manual", headers: { authorization: `Bearer ${token}` } });
     const html = await (await get(`/set/${id}`)).text();
-    expect(html).toContain("<title>&#60;/script&#62;&#60;b&#62;$&#38; &#38; co | Tierdrop</title>");
+    expect(html).toContain("<title>&#60;/script&#62;&#60;b&#62;$&#38; &#38; co | ZuzuPick</title>");
     expect(html).not.toContain("</script><b>");
     const r = (await call("POST", "/results", token, one("cars", "last", [0, 1, 2, 3, 4, 5, 6, 7, 8], [[3, 1]]))).body;
     const page = (await (await get(`/_page/set/cars/play?vs=${r.id}`)).json()) as any;
@@ -194,7 +194,7 @@ describe("api", () => {
     for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope"]) expect((await get(path)).status, path).toBe(404);
     expect((await get("/l/old")).headers.get("location")).toBe("/");
     const plain = (host: string) => exports.default.fetch(`http://${host}/create?a=1`, { redirect: "manual" });
-    expect((await plain("tierdrop.test")).headers.get("location")).toBe("https://tierdrop.test/create?a=1");
+    expect((await plain("zuzupick.test")).headers.get("location")).toBe("https://zuzupick.test/create?a=1");
     expect((await plain("10.0.2.2:3000")).status).toBe(200);
     expect((await get("/tug/BCDFG/qr")).headers.get("content-type")).toBe("image/png");
   });

@@ -1,4 +1,4 @@
-# Tierdrop design
+# ZuzuPick design
 
 **Photos first.** Full photos, edge to edge, on near-black `#0C0C10`. No cutouts, no frames, no cards around them. A photo is cropped only when nothing is lost. Wide ones, like cars, are shown whole with black around them.
 

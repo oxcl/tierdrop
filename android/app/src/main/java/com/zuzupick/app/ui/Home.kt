@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.Crossfade
@@ -51,12 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.tierdrop.app.AppModel
-import com.tierdrop.app.MINE
-import com.tierdrop.app.Pic
-import com.tierdrop.app.Screen
-import com.tierdrop.app.SetCard
-import com.tierdrop.app.card
+import com.zuzupick.app.AppModel
+import com.zuzupick.app.MINE
+import com.zuzupick.app.Pic
+import com.zuzupick.app.Screen
+import com.zuzupick.app.SetCard
+import com.zuzupick.app.card
 import kotlinx.coroutines.delay
 
 private val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
@@ -80,7 +80,7 @@ fun Home(m: AppModel) {
         item(span = whole) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Words("tierdrop", size = 21)
+                    Words("ZuzuPick", size = 21)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Tap({ m.open(Screen.Create) }, Modifier.height(38.dp).clip(CircleShape).background(C.glass)) { Words("+ Create", Modifier.padding(horizontal = 14.dp)) }
                         Tap({ m.open(Screen.You) }, Modifier.height(48.dp).padding(start = 16.dp)) { Words("You") }

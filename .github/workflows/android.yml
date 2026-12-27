@@ -45,21 +45,21 @@ jobs:
           else
             echo "::warning::No ANDROID_KEYSTORE secret, so this build can't update an installed one."
             PASSWORD=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore ci.jks -storetype PKCS12 -alias tierdrop -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Tierdrop" -storepass "$PASSWORD" 2>/dev/null
+            keytool -genkeypair -keystore ci.jks -storetype PKCS12 -alias zuzupick -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZuzuPick" -storepass "$PASSWORD" 2>/dev/null
           fi
-          printf 'storeFile=ci.jks\nstorePassword=%s\nkeyAlias=tierdrop\nkeyPassword=%s\n' "$PASSWORD" "$PASSWORD" > keystore.properties
+          printf 'storeFile=ci.jks\nstorePassword=%s\nkeyAlias=zuzupick\nkeyPassword=%s\n' "$PASSWORD" "$PASSWORD" > keystore.properties
 
       # Compiles the app once, for both. Java's slower optimizer is off, because a build this short never earns it back.
       - name: Test and build
         working-directory: android
         run: >
           ./gradlew :app:testReleaseUnitTest :app:assembleRelease
-          -Ptierdrop.onlyRelease -Ptierdrop.versionCode=${{ github.run_number }}
+          -Pzuzupick.onlyRelease -Pzuzupick.versionCode=${{ github.run_number }}
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=512m -XX:+UseParallelGC"
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk tierdrop.apk
-          gh release create "app-${{ github.run_number }}" tierdrop.apk --target "$GITHUB_SHA" --title "Android app, build ${{ github.run_number }}" --notes "Download tierdrop.apk on an Android phone (8.0 or newer) and open it. Your phone will ask you to allow installs from your browser."
+          cp android/app/build/outputs/apk/release/app-release.apk zuzupick.apk
+          gh release create "app-${{ github.run_number }}" zuzupick.apk --target "$GITHUB_SHA" --title "Android app, build ${{ github.run_number }}" --notes "Download zuzupick.apk on an Android phone (8.0 or newer) and open it. Your phone will ask you to allow installs from your browser."

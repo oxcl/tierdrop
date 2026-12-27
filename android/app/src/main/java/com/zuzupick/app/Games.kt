@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import kotlin.math.abs
 import kotlin.math.roundToInt

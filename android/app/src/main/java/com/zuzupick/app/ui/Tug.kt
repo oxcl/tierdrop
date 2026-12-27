@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,10 +43,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.tierdrop.app.AppModel
-import com.tierdrop.app.BuildConfig
-import com.tierdrop.app.PhotoSet
-import com.tierdrop.app.Screen
+import com.zuzupick.app.AppModel
+import com.zuzupick.app.BuildConfig
+import com.zuzupick.app.PhotoSet
+import com.zuzupick.app.Screen
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +130,7 @@ fun Tug(m: AppModel, s: Screen.Tug, fx: Fx) {
 private fun Middle(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Column(Modifier.widthIn(max = 420.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) { content() } }
 
 @Composable
-private fun Field(m: AppModel, r: Rope, pics: List<com.tierdrop.app.Pic>, made: Int, lost: Boolean, fx: Fx, tap: () -> Unit) {
+private fun Field(m: AppModel, r: Rope, pics: List<com.zuzupick.app.Pic>, made: Int, lost: Boolean, fx: Fx, tap: () -> Unit) {
     val scope = rememberCoroutineScope()
     val pulling = r.phase == "pull"
     // Taps that are still on their way already show on this phone.

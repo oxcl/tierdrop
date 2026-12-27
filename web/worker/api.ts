@@ -49,7 +49,8 @@ app.post("/session", async (c) => {
   const secure = c.req.url.startsWith("https:");
   setCookie(c, COOKIE, made.token, { httpOnly: true, sameSite: "Lax", secure, path: "/", maxAge: 34_000_000 });
   // The app keeps the token itself; browsers use the cookie and never see it in script.
-  return c.json(c.req.header("x-tierdrop-app") ? made : { user: made.user });
+  // The app was called Tierdrop at first.
+  return c.json(c.req.header("x-zuzupick-app") || c.req.header("x-tierdrop-app") ? made : { user: made.user });
 });
 app.get("/me", async (c) => {
   const user = await need(c);

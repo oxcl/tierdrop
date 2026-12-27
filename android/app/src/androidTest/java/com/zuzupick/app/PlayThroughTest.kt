@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -37,7 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Uses the real app against a running website (see tierdrop.debugBaseUrl). Leaves screenshots in files/shots. */
+/** Uses the real app against a running website (see zuzupick.debugBaseUrl). Leaves screenshots in files/shots. */
 class PlayThroughTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
@@ -326,6 +326,8 @@ class PlayThroughTest {
         begin()
         assertEquals(listOf(4, 5, 6, 0), go.deal)
         tap(go.pics[0].name); tap(go.pics[1].name)
+        // The ones who left are still on their way out.
+        ui.waitUntil(10_000) { go.rounds.size == 1 }
         begin()
         val mine = go.pics.map { it.name }
         assertEquals(listOf(3, 1, 0, 2).map { set.pics[it].name }, mine)

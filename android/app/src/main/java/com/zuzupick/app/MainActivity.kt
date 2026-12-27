@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import android.content.Intent
 import android.graphics.Color
@@ -11,8 +11,8 @@ import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
-import com.tierdrop.app.ui.App
-import com.tierdrop.app.ui.C
+import com.zuzupick.app.ui.App
+import com.zuzupick.app.ui.C
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<AppModel>()

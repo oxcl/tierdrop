@@ -1,4 +1,4 @@
-package com.tierdrop.app
+package com.zuzupick.app
 
 import android.content.Context
 import android.media.AudioAttributes

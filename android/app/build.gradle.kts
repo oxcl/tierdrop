@@ -7,26 +7,26 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val liveUrl = providers.gradleProperty("tierdrop.baseUrl").get().trimEnd('/')
-val debugUrl = providers.gradleProperty("tierdrop.debugBaseUrl").get().trimEnd('/')
+val liveUrl = providers.gradleProperty("zuzupick.baseUrl").get().trimEnd('/')
+val debugUrl = providers.gradleProperty("zuzupick.debugBaseUrl").get().trimEnd('/')
 // The build on GitHub sets this, to compile the app once instead of once for the tests and once for the APK.
-val onlyRelease = providers.gradleProperty("tierdrop.onlyRelease").isPresent
+val onlyRelease = providers.gradleProperty("zuzupick.onlyRelease").isPresent
 val signing = rootProject.file("keystore.properties").takeIf { it.exists() }
     ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
-    namespace = "com.tierdrop.app"
+    namespace = "com.zuzupick.app"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "com.tierdrop.app"
+        applicationId = "com.zuzupick.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("tierdrop.versionCode").orElse("1").get().toInt()
+        versionCode = providers.gradleProperty("zuzupick.versionCode").orElse("1").get().toInt()
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["host"] = URI(liveUrl).host
-        val admob = { name: String -> providers.gradleProperty("tierdrop.admob.$name").get().trim() }
+        val admob = { name: String -> providers.gradleProperty("zuzupick.admob.$name").get().trim() }
         manifestPlaceholders["admob"] = admob("app")
         buildConfigField("String", "ADMOB_APP", "\"${admob("app")}\"")
         buildConfigField("String", "ADMOB_FULL", "\"${admob("full")}\"")

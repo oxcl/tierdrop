@@ -1,4 +1,4 @@
-package com.tierdrop.app.ui
+package com.zuzupick.app.ui
 
 import android.os.Handler
 import android.os.Looper
@@ -22,7 +22,7 @@ import com.google.android.libraries.ads.mobile.sdk.banner.BannerAd
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
-import com.tierdrop.app.BuildConfig
+import com.zuzupick.app.BuildConfig
 
 /** The big one, for below a result. Its place is kept free while it loads, so nothing jumps. */
 @Composable
