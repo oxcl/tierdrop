@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,11 +36,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.tierdrop.app.ASKS
 import com.tierdrop.app.Game
 import com.tierdrop.app.Mark
+import com.tierdrop.app.Pic
 import com.tierdrop.app.WHEEL
 import com.tierdrop.app.askFrom
 import kotlinx.coroutines.delay
@@ -48,12 +52,13 @@ import kotlinx.coroutines.launch
 @Composable
 private fun Stamp(m: Mark, modifier: Modifier, tilt: Float) = Box(modifier.pops(from = 2.2f, ms = 200).graphicsLayer { rotationZ = tilt }.clip(RoundedCornerShape(14.dp)).background(Color(m.color)).padding(20.dp, 6.dp)) { Words(m.label, size = 34) }
 
-/** One at a time, thrown to the right or to the left. The two marks of the game say what that means: the first one is right. */
+/** One at a time, thrown to the right or to the left. A tap shows more photos of the same one: the next, or on the left the one before. The two marks of the game say what that means: the first one is right. */
 @Composable
 fun Swipe(d: Deal, game: Game) = Table {
     val marks = game.marks
     var said by remember { mutableStateOf(emptyList<Int>()) }
     var off by remember { mutableStateOf<Int?>(null) }
+    var shot by remember { mutableIntStateOf(0) }
     /** How far the photo on top is to the side, in dp. */
     val lean = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -67,12 +72,14 @@ fun Swipe(d: Deal, game: Game) = Table {
             lean.animateTo(if (v == 1) -900f else 900f, tween(240))
             val all = said + v
             if (all.size == d.pics.size) return@launch d.end(all.mapIndexed { k, x -> d.pics[k] to x }, d.pics)
-            lean.snapTo(0f); said = all; off = null
+            lean.snapTo(0f); said = all; off = null; shot = 0
         }
     }
     val saying by rememberUpdatedState(::say)
+    val shots = d.pics[n].shots
+    val flip by rememberUpdatedState { by: Int -> if (off == null && shots.size > 1) { d.sounds.play("tap", 1 + by * .1f); d.sounds.buzz(8); shot = (shot + by + shots.size) % shots.size } }
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+        Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "Photo ${shot + 1} of ${shots.size}" }.pointerInput(Unit) { detectTapGestures { flip(if (it.x < size.width / 3) -1 else 1) } }.pointerInput(Unit) {
             detectHorizontalDragGestures(
                 onDragEnd = { if (lean.value > 70) saying(0) else if (lean.value < -70) saying(1) else scope.launch { lean.animateTo(0f, tween(200, easing = Out)) } },
                 onDragCancel = { scope.launch { lean.animateTo(0f) } },
@@ -82,11 +89,15 @@ fun Swipe(d: Deal, game: Game) = Table {
                 val top = k == n
                 val big by animateFloatAsState(if (top || off != null) 1f else .94f, tween(200), label = "next")
                 Box(Modifier.fillMaxSize().graphicsLayer { if (top) { translationX = lean.value * density; rotationZ = lean.value / 22 } else { scaleX = big; scaleY = big } }.clip(RoundedCornerShape(22.dp))) {
-                    Photo(d.pics[k], Modifier.fillMaxSize(), 32)
-                    if (top) (off ?: if (lean.value > 40) 0 else if (lean.value < -40) 1 else null)?.let { v -> key(v) { Stamp(marks[v], Modifier.align(if (v == 0) Alignment.TopStart else Alignment.TopEnd).padding(22.dp, 60.dp), if (v == 0) -10f else 10f) } }
+                    val p = d.pics[k]
+                    if (!top) Photo(p, Modifier.fillMaxSize(), 32)
+                    // All of them are there already, so a tap never shows an empty screen.
+                    else p.shots.forEachIndexed { x, s -> Photo(Pic.of(p.name, listOf(s)), Modifier.fillMaxSize().graphicsLayer { alpha = if (x == shot) 1f else 0f }, 32) }
+                    if (top && p.shots.size > 1) Row(Modifier.align(Alignment.TopCenter).padding(12.dp, 8.dp), Arrangement.spacedBy(5.dp)) { for (x in p.shots.indices) Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp)).background(if (x == shot) Color.White else Color(0x59FFFFFF))) }
+                    if (top) (off ?: if (lean.value > 40) 0 else if (lean.value < -40) 1 else null)?.let { v -> key(v) { Stamp(marks[v], Modifier.align(if (v == 0) Alignment.TopStart else Alignment.TopEnd).padding(22.dp, 74.dp), if (v == 0) -10f else 10f) } }
                 }
             }
-            Pill("${n + 1} of ${d.pics.size}", Modifier.align(Alignment.TopCenter).padding(top = 12.dp), size = 14)
+            Pill("${n + 1} of ${d.pics.size}", Modifier.align(Alignment.TopCenter).padding(top = 22.dp), size = 14)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (v in listOf(1, 0)) Tap({ say(v) }, Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(14.dp)).background(Color(marks[v].color))) { Words(marks[v].label, size = 21) }

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -149,8 +150,18 @@ class PlayThroughTest {
         for ((game, set) in listOf(Game.Smash to "women", Game.Likely to "women", Game.Wheel to "cute", Game.Rated to "cars")) {
             val pics = start(set, game)
             if (game == Game.Smash) {
-                // The first one is thrown to the right by hand.
+                // A tap shows the next photo of the same one, on the left the one before, and doesn't decide anything.
                 val on = ui.onRoot()
+                val many = pics[0].shots.size
+                fun photo(k: Int) = wait(hasContentDescription("Photo $k of $many"))
+                photo(1)
+                on.performTouchInput { click(center) }
+                photo(if (many > 1) 2 else 1)
+                shot("smash-tapped")
+                on.performTouchInput { click(Offset(width * .1f, center.y)) }
+                photo(1)
+                wait(hasText("1 of ${pics.size}"))
+                // The first one is thrown to the right by hand.
                 on.performTouchInput { down(center); repeat(6) { moveBy(Offset(width * .05f, 0f)) } }
                 shot("smash")
                 on.performTouchInput { repeat(3) { moveBy(Offset(width * .06f, 0f)) }; up() }
@@ -349,6 +360,61 @@ class PlayThroughTest {
         tap("Delete From my phone")
         tap("Delete")
         ui.waitUntil(10_000) { !has(hasContentDescription("Delete From my phone")) }
+    }
+
+    /** GIFs keep moving in the games, and are still GIFs on the website. */
+    @Test fun gifs() {
+        ui.waitUntil(20_000) { m.ours.isNotEmpty() }
+        val files = (1..4).map { k -> File(ui.activity.cacheDir, "Dancer ${"ABCD"[k - 1]}.gif").also { it.writeBytes(gif(240, 320)) } }
+        val pics = files.map { runBlocking { m.own.add(Uri.fromFile(it)) } }
+        assertTrue(pics.all { it.src.endsWith(".gif") })
+        ui.runOnUiThread { m.keep(PhotoSet(MINE, "GIFs", pics = pics, mix = listOf("smash"))); m.play(m.mine!!) }
+        ui.waitForIdle()
+        begin()
+        // It moves: the same spot has both colours within a second.
+        val seen = HashSet<Int>()
+        ui.waitUntil(8_000) {
+            ui.runOnUiThread {
+                val v = ui.activity.window.decorView
+                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                v.draw(Canvas(b))
+                val c = b.getPixel(v.width / 2, v.height / 2)
+                if (android.graphics.Color.red(c) > 200 && android.graphics.Color.blue(c) < 60) seen += 1
+                if (android.graphics.Color.blue(c) > 200 && android.graphics.Color.red(c) < 60) seen += 2
+            }
+            seen.size == 2
+        }
+        shot("gif")
+        val id = runBlocking { m.api.publish(m.mine!!, false) {} }
+        val set = runBlocking { m.api.set(id) }
+        val conn = URL(BuildConfig.BASE_URL + set.pics[0].src).openConnection()
+        assertEquals("image/gif", conn.contentType)
+        runBlocking { m.api.deleteSet(id) }
+        ui.runOnUiThread { m.keep(null) }
+    }
+
+    /** A GIF that turns from red to blue and back. Its pixels are written out one by one, which any reader understands. */
+    private fun gif(w: Int, h: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        fun put(vararg b: Int) = b.forEach(out::write)
+        fun short(n: Int) = put(n and 255, n shr 8)
+        out.write("GIF89a".toByteArray()); short(w); short(h); put(0x80, 0, 0, 255, 0, 0, 0, 0, 255)
+        put(0x21, 0xFF, 11); out.write("NETSCAPE2.0".toByteArray()); put(3, 1, 0, 0, 0)
+        for (color in 0..1) {
+            put(0x21, 0xF9, 4, 4, 30, 0, 0, 0, 0x2C); short(0); short(0); short(w); short(h); put(0, 2)
+            // Codes of three bits: 4 starts over before they'd need a fourth bit, 5 is the end.
+            val bytes = java.io.ByteArrayOutputStream()
+            var hold = 0
+            var bits = 0
+            fun code(c: Int) { hold = hold or (c shl bits); bits += 3; while (bits >= 8) { bytes.write(hold and 255); hold = hold shr 8; bits -= 8 } }
+            for (k in 0 until w * h) { if (k % 2 == 0) code(4); code(color) }
+            code(5)
+            if (bits > 0) bytes.write(hold)
+            for (part in bytes.toByteArray().asList().chunked(255)) { put(part.size); out.write(part.toByteArray()) }
+            put(0)
+        }
+        put(0x3B)
+        return out.toByteArray()
     }
 
     @Test fun tug() {

@@ -345,12 +345,13 @@ function Last({ pics, end }: Playing) {
 
 // --- quick ones ---------------------------------------------------------------------------------
 
-/** One at a time, thrown to the right or to the left. The two marks of the game say what that means: the first one is right. */
+/** One at a time, thrown to the right or to the left. A tap shows more photos of the same one: the next, or on the left the one before. The two marks of the game say what that means: the first one is right. */
 const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
   const marks = gameOf(game)!.marks!;
   const [said, setSaid] = useState<number[]>([]);
   const [x, setX] = useState(0);
   const [off, setOff] = useState<number | null>(null);
+  const [shot, setShot] = useState(0);
   const from = useRef<number | null>(null);
   const n = said.length;
   const say = (v: number) => {
@@ -361,19 +362,32 @@ const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
     setTimeout(() => {
       const all = [...said, v];
       if (all.length === pics.length) return end(all.map((v, k): Row => [pics[k], v]));
-      setSaid(all); setOff(null); setX(0);
+      setSaid(all); setOff(null); setX(0); setShot(0);
     }, 240);
+  };
+  const shots = [pics[n], ...(pics[n].more ?? [])];
+  const flip = (by: number) => {
+    if (off !== null || shots.length < 2) return;
+    play("tap", 1 + by * 0.1); buzz(8);
+    setShot((k) => (k + by + shots.length) % shots.length);
   };
   const lean = off === null ? x : off ? -innerWidth * 1.2 : innerWidth * 1.2;
   const mark = off ?? (x > 40 ? 0 : x < -40 ? 1 : null);
   return (
     <div className="a-swipe">
       <div onPointerDown={(e) => { from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (from.current !== null && off === null) setX(e.clientX - from.current); }}
-        onPointerUp={() => { from.current = null; if (Math.abs(x) > 80) say(x > 0 ? 0 : 1); else setX(0); }} onPointerCancel={() => { from.current = null; setX(0); }}>
+        onPointerUp={(e) => {
+          if (from.current === null) return;
+          from.current = null;
+          if (Math.abs(x) > 80) return say(x > 0 ? 0 : 1);
+          if (Math.abs(x) < 8) { const r = e.currentTarget.getBoundingClientRect(); flip(e.clientX < r.x + r.width / 3 ? -1 : 1); }
+          setX(0);
+        }} onPointerCancel={() => { from.current = null; setX(0); }}>
         {pics.slice(n, n + 2).reverse().map((p) => {
           const top = p === pics[n];
           return <div key={p.src} className="a-throw" style={top ? { transform: `translateX(${lean}px) rotate(${lean / 22}deg)`, transition: from.current === null ? "transform .24s cubic-bezier(.3, .6, .6, 1)" : "none" } : { transform: `scale(${off === null ? 0.94 : 1})` }}>
-            <Photo pic={p} />{top && mark !== null && <i style={{ background: marks[mark].color }} className={mark ? "no" : ""}>{marks[mark].label}</i>}
+            {top ? shots.map((s, k) => <span key={s.src} className={k === shot ? "" : "off"}><Photo pic={{ ...s, name: p.name }} /></span>) : <Photo pic={p} />}
+            {top && shots.length > 1 && <u aria-hidden="true">{shots.map((s, k) => <span key={s.src} className={k === shot ? "on" : ""} />)}</u>}{top && mark !== null && <i style={{ background: marks[mark].color }} className={mark ? "no" : ""}>{marks[mark].label}</i>}
           </div>;
         })}
         <em>{n + 1} of {pics.length}</em>

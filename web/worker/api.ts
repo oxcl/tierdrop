@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
+import { MOST_BYTES } from "../lib/moving.ts";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OURS, ourSet } from "../lib/types.ts";
@@ -36,7 +37,9 @@ app.onError((e, c) => {
   return c.json({ error: "Something broke on our side. Try again." }, 500);
 });
 const tooBig = (c: any) => c.json({ error: "That's too big." }, 413);
-app.use(bodyLimit({ maxSize: 1_500_000, onError: tooBig }));
+const [small, large] = [bodyLimit({ maxSize: 1_500_000, onError: tooBig }), bodyLimit({ maxSize: MOST_BYTES, onError: tooBig })];
+// Only pictures that move may be big. Which ones do is checked when they're here.
+app.use((c, next) => (c.req.path.endsWith("/images") ? large : small)(c, next));
 
 app.post("/session", async (c) => {
   const known = await viewer(c);

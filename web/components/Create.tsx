@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { GAMES, type GameId } from "@/lib/games";
 import { MOST_ROUNDS, cleanMix, surprise } from "@/lib/mix";
-import { blobs, local, shrink, together } from "@/lib/own";
+import { blobs, local, shrink, stops, together } from "@/lib/own";
 import { useRouter } from "@/lib/router";
 import { play } from "@/lib/sound";
 import type { Pic, Shot } from "@/lib/types";
@@ -32,6 +32,7 @@ export function Create() {
     const files = [...(list ?? [])];
     const next: Pic[] = [];
     let bad = 0;
+    const still = (await Promise.all(files.map(stops))).filter(Boolean).length;
     setBusy(true);
     // A few at a time, so a big selection doesn't fill up the phone's memory.
     for (let k = 0; k < files.length; k += 4) {
@@ -39,7 +40,7 @@ export function Create() {
       for (const r of await Promise.allSettled(files.slice(k, k + 4).map(shrink))) if (r.status === "fulfilled") next.push(r.value); else bad++;
     }
     setBusy(false);
-    setNote(bad ? `${bad} couldn't be read.` : "");
+    setNote([bad && `${bad} couldn't be read.`, still && `${still === 1 ? "One GIF is" : `${still} GIFs are`} over 8 MB and won't move.`].filter(Boolean).join(" "));
     return next;
   };
   const add = async (list: FileList | null) => {
@@ -84,7 +85,7 @@ export function Create() {
       <h1>Your own photos</h1>
       <p className="hint">{pics.length ? "Tap one to name it, or to add more photos of the same one." : "Pick at least four. People, cars, sandwiches, anything."}</p>
       <div className="pile">
-        <label className="plus"><input type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />{busy ? "One moment…" : "+ Photos"}</label>
+        <label className="plus"><input type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />{busy ? "One moment…" : "+ Photos or GIFs"}</label>
         {pics.map((p, k) => <button key={p.src} onClick={() => setOpen(k)}><Photo pic={p} />{p.more && <i>{p.more.length + 1}</i>}</button>)}
       </div>
       {!!pics.length && <>

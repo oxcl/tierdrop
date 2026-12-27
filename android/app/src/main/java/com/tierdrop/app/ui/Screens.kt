@@ -415,7 +415,7 @@ private fun Create(m: AppModel) {
         Words(if (pics.isEmpty()) "Pick at least four. People, cars, sandwiches, anything." else "Tap one to name it, or to add more photos of the same one.", color = C.faint, size = 15)
         for (row in (listOf<Int?>(null) + pics.indices).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (k in row) Box(Modifier.weight(1f).height(140.dp).clip(RoundedCornerShape(14.dp))) {
-                if (k == null) Plus(if (busy) "One moment…" else "+ Photos") { pick.launch(images) }
+                if (k == null) Plus(if (busy) "One moment…" else "+ Photos or GIFs") { pick.launch(images) }
                 else Tap({ open = k }, Modifier.fillMaxSize(), pics[k].name.ifEmpty { "Photo ${k + 1}" }) { Photo(pics[k], Modifier.fillMaxSize()); if (pics[k].more.isNotEmpty()) Pill("${pics[k].shots.size}", Modifier.align(Alignment.TopEnd).padding(6.dp)) }
             }
             repeat(3 - row.size) { Box(Modifier.weight(1f)) }

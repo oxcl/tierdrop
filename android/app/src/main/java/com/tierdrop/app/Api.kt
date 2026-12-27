@@ -109,7 +109,7 @@ class Api(private val context: Context) {
             shots.map { s -> async {
                 few.withPermit {
                     val bytes = withContext(Dispatchers.IO) { File(s.src.removePrefix("file://")).readBytes() }
-                    s.src to signedIn { call<Made>("POST", "/images", bytes.toRequestBody("image/jpeg".toMediaType())).id }.also { told(++sent) }
+                    s.src to signedIn { call<Made>("POST", "/images", bytes.toRequestBody("image/*".toMediaType())).id }.also { told(++sent) }
                 }
             } }.awaitAll().toMap()
         }

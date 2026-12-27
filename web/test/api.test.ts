@@ -36,13 +36,29 @@ describe("api", () => {
   it("takes photos that were made small first, and serves them back", async () => {
     const { token } = await person();
     for (const bad of [new Uint8Array([60, 115, 118, 103]), jpeg(1401, 900), webp(900, 1500), new Uint8Array(500)]) expect((await send(token, bad)).status).toBe(400);
-    expect((await send(token, new Uint8Array(1_600_000))).status).toBe(413);
+    expect((await send(token, new Uint8Array([...jpeg(900, 1200), ...new Uint8Array(1_600_000)]))).status).toBe(413);
     for (const [b, type] of [[jpeg(1200, 900), "image/jpeg"], [webp(900, 1200), "image/webp"]] as const) {
       const ok = await send(token, b);
       expect(ok.status).toBe(201);
       const back = await exports.default.fetch(`https://x/i/${ok.body.id}`);
       expect([back.status, back.headers.get("content-type"), (await back.arrayBuffer()).byteLength]).toEqual([200, type, 64]);
     }
+  });
+  it("keeps GIFs and moving WebPs as they are, except for where they were taken", async () => {
+    const { token } = await person();
+    const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+    const gif = (size: number, w = 480) => { const b = new Uint8Array(size); b.set(text("GIF89a")); new DataView(b.buffer).setUint16(6, w, true); new DataView(b.buffer).setUint16(8, 270, true); return b; };
+    const back = async (id: string) => { const r = await exports.default.fetch(`https://x/i/${id}`); return [r.headers.get("content-type"), new Uint8Array(await r.arrayBuffer())] as const; };
+    const big = await send(token, gif(3_000_000));
+    expect(big.status).toBe(201);
+    const [type, bytes] = await back(big.body.id);
+    expect([type, bytes.length]).toEqual(["image/gif", 3_000_000]);
+    expect([(await send(token, gif(8_100_000))).status, (await send(token, gif(500, 1500))).status]).toEqual([413, 400]);
+    const part = (name: string, data: number[]) => [...text(name), data.length, 0, 0, 0, ...data];
+    const body = [...part("VP8X", [2 | 8, 0, 0, 0, 99, 0, 0, 99, 0, 0]), ...part("ANIM", [0, 0, 0, 0, 0, 0]), ...part("EXIF", text("50.1 N 4.3 E!")), 0, ...part("ANMF", [1, 2, 3, 4])];
+    const [kind, clean] = await back((await send(token, new Uint8Array([...text("RIFF"), body.length + 4, 0, 0, 0, ...text("WEBP"), ...body]))).body.id);
+    const said = String.fromCharCode(...clean);
+    expect([kind, said.includes("50.1 N"), said.includes("ANMF"), clean[20], clean[4]]).toEqual(["image/webp", false, true, 2, clean.length - 8]);
   });
   it("makes sets out of someone's own photos only", async () => {
     const [{ token, user }, other] = [await person(), await person()];

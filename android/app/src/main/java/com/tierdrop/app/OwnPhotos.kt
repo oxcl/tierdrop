@@ -39,21 +39,49 @@ class OwnPhotos(private val context: Context) {
         open().use { BitmapFactory.decodeStream(it, null, size) }
         val long = max(size.outWidth, size.outHeight)
         if (long <= 0) throw ApiException("That file isn't a photo we can read.")
+        // A GIF stays as it is, unless it's too big to send. Then it's a photo of how it starts.
+        val head = ByteArray(32).also { b -> open().use { it.read(b) } }
+        if (long <= MOVING && moves(head)) {
+            val to = File(dir, "${UUID.randomUUID()}.${if (head[0] == 'G'.code.toByte()) "gif" else "webp"}")
+            val fits = open().use { from -> to.outputStream().use { out ->
+                val part = ByteArray(64 * 1024)
+                var all = 0
+                while (all <= MOST_BYTES) { val n = from.read(part); if (n < 0) break; out.write(part, 0, n); all += n }
+                all <= MOST_BYTES
+            } }
+            if (fits) return@withContext pic(uri, to, size.outWidth, size.outHeight)
+            to.delete()
+        }
         val load = BitmapFactory.Options().apply { inSampleSize = max(1, Integer.highestOneBit(long / LONGEST)) }
         val raw = open().use { BitmapFactory.decodeStream(it, null, load) } ?: throw ApiException("That photo didn't load.")
         val turn = open().use { ExifInterface(it).rotationDegrees }
         val scale = min(1f, LONGEST.toFloat() / max(raw.width, raw.height))
-        val pic = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }, true)
+        val turned = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }, true)
         // JPEG has no see-through parts, so they turn into the colour of the app.
-        val flat = if (!pic.hasAlpha()) pic else Bitmap.createBitmap(pic.width, pic.height, Bitmap.Config.ARGB_8888).also { Canvas(it).run { drawColor(Color.rgb(12, 12, 16)); drawBitmap(pic, 0f, 0f, null) } }
+        val flat = if (!turned.hasAlpha()) turned else Bitmap.createBitmap(turned.width, turned.height, Bitmap.Config.ARGB_8888).also { Canvas(it).run { drawColor(Color.rgb(12, 12, 16)); drawBitmap(turned, 0f, 0f, null) } }
         val to = File(dir, "${UUID.randomUUID()}.jpg")
         to.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 84, it) }
-        val wide = flat.width > flat.height * 1.1f
-        Pic(nameFrom(called(uri)), "file://${to.path}", if (wide) null else "50% 25%", wide = wide)
+        pic(uri, to, flat.width, flat.height)
+    }
+
+    private fun pic(uri: Uri, file: File, w: Int, h: Int): Pic {
+        val wide = w > h * 1.1f
+        return Pic(nameFrom(called(uri)), "file://${file.path}", if (wide) null else "50% 25%", wide = wide)
     }
 
     private fun called(uri: Uri): String =
         runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
-    private companion object { const val LONGEST = 1200 }
+    private companion object {
+        const val LONGEST = 1200
+        /** What the website takes for pictures that move: this long, and this many bytes. */
+        const val MOVING = 1400
+        const val MOST_BYTES = 8_000_000
+    }
+}
+
+/** Whether this is a GIF or a WebP that moves, going by its first bytes. */
+fun moves(b: ByteArray): Boolean {
+    fun text(at: Int) = String(b, at, 4, Charsets.ISO_8859_1)
+    return b.size > 20 && (text(0) == "GIF8" || (text(0) == "RIFF" && text(8) == "WEBP" && text(12) == "VP8X" && b[20].toInt() and 2 != 0))
 }

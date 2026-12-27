@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { type GameId, type Outcome, type Shared, counted, everyone, fits } from "../lib/games.ts";
+import { LONGEST, moves } from "../lib/moving.ts";
 import { MOST_ROUNDS, type Round, best, cleanMix } from "../lib/mix.ts";
 import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
 import { batch, q } from "./db.ts";
@@ -16,7 +17,6 @@ const DAY = 86_400_000;
 /** Hot sets cool down by half in this time. */
 const HALF_LIFE = 3 * DAY;
 /** No side of an uploaded photo is longer than this. Phones and browsers make them smaller before sending. */
-const LONGEST = 1400;
 /** Percentages only show once this many people are behind them. */
 const CROWD_MIN = 3;
 const REPORTS_TO_HIDE = 3;
@@ -63,7 +63,7 @@ async function limit(table: "sets" | "images" | "results", user: User, perDay: n
 
 // --- photos ---------------------------------------------------------------------------------
 
-/** What kind of picture this is and its longest side, or null for anything but a WebP or JPEG. */
+/** What kind of picture this is and its longest side, or null for anything but a WebP, GIF or JPEG. */
 function look(b: Uint8Array): { type: string; side: number } | null {
   if (b.length < 40) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.length);
@@ -74,6 +74,7 @@ function look(b: Uint8Array): { type: string; side: number } | null {
     return null;
   }
   const text = (at: number) => String.fromCharCode(...b.subarray(at, at + 4));
+  if (text(0) === "GIF8") return { type: "image/gif", side: Math.max(v.getUint16(6, true), v.getUint16(8, true)) };
   if (text(0) !== "RIFF" || text(8) !== "WEBP") return null;
   const u24 = (at: number) => v.getUint16(at, true) + (b[at + 2] << 16) + 1;
   const webp = (...sides: number[]) => ({ type: "image/webp", side: Math.max(...sides) });
@@ -83,12 +84,31 @@ function look(b: Uint8Array): { type: string; side: number } | null {
   return null;
 }
 
+/** A WebP can say where it was taken. Photos lose that on the phone already, but ones that move come as they are. */
+function forget(b: Uint8Array): Uint8Array {
+  const v = new DataView(b.buffer, b.byteOffset, b.length);
+  const parts = [b.slice(0, 12)];
+  for (let at = 12; at + 8 <= b.length; ) {
+    const end = Math.min(b.length, at + 8 + v.getUint32(at + 4, true) + (v.getUint32(at + 4, true) % 2));
+    if (!["EXIF", "XMP "].includes(String.fromCharCode(...b.subarray(at, at + 4)))) parts.push(b.slice(at, end));
+    at = end;
+  }
+  // Says up front that those two parts are in it, and how long everything is.
+  if (parts[1]?.[0] === 86 && parts[1][3] === 88) parts[1][8] &= ~12;
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  parts.reduce((at, p) => (out.set(p, at), at + p.length), 0);
+  new DataView(out.buffer).setUint32(4, out.length - 8, true);
+  return out;
+}
+
 export async function addImage(user: User, bytes: Uint8Array): Promise<string> {
   const seen = look(bytes);
   if (!seen || seen.side > LONGEST) throw new Oops(400, "That file isn't a photo we can read.");
+  const moving = moves(bytes);
+  if (bytes.length > 1_500_000 && !moving) throw new Oops(413, "That's too big.");
   await limit("images", user, 400);
   const id = newId(16);
-  await env.PICTURES.put(id, bytes, { httpMetadata: { contentType: seen.type } });
+  await env.PICTURES.put(id, moving && seen.type === "image/webp" ? forget(bytes) : bytes, { httpMetadata: { contentType: seen.type } });
   await q("insert into images (id, user_id, created_at) values (?, ?, ?)", id, user.id, Date.now());
   return id;
 }
