@@ -1,6 +1,6 @@
-import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nameFrom } from "@/lib/names";
-import sets from "@/lib/photos.json";
+import photos from "@/lib/photos.json";
 import { buzz, play, wake } from "@/lib/sound";
 import type { Rope } from "../worker/tug.ts";
 import "./arcade.css";
@@ -8,19 +8,27 @@ import "./arcade.css";
 /** Games on trial. The page isn't linked from anywhere, and nothing played here is saved. */
 /** wide: shown whole, with black around it, because cropping it hides what it is.
  * tiny: a blurred preview that comes with the page, for the moment before the photo is there. */
-type Pic = { name: string; src: string; at?: string; tiny?: string; wide?: boolean };
+type Shot = { src: string; at?: string; tiny?: string; wide?: boolean };
+/** `more` are other photos of the same one, to swipe through. */
+type Pic = Shot & { name: string; more?: Shot[] };
+type Credited = Shot & { page: string; by: string; licence: string };
+const sets = photos as { name: string; pics: (Credited & { name: string; more?: Credited[] })[] }[];
 type Game = { id: string; name: string; line: string; min: number; Play: (p: { pics: Pic[]; end: (e: ReactNode) => void }) => ReactNode };
 
 /** Photos that are loaded and unpacked, held on to so the browser keeps them ready to paint. */
 const ready = new Map<string, HTMLImageElement>();
 function warm(pics: Pic[]) {
-  for (const { src } of pics) {
-    if (ready.has(src)) continue;
+  const load = ({ src }: Shot, priority: "auto" | "low") => {
+    const old = ready.get(src);
+    if (old) return old.decode().catch(() => {});
     const img = new Image();
+    img.fetchPriority = priority;
     img.src = src;
     ready.set(src, img);
-    img.decode().catch(() => ready.delete(src));
-  }
+    return img.decode().catch(() => { ready.delete(src); });
+  };
+  // Everyone's first photo comes first. The others can wait for that.
+  Promise.all(pics.map((p) => load(p, "auto"))).then(() => pics.flatMap((p) => p.more ?? []).forEach((p) => load(p, "low")));
 }
 /** A phone's own photos are huge and slow to paint, so the games use smaller copies. */
 async function shrink(file: File): Promise<Pic> {
@@ -39,16 +47,58 @@ async function shrink(file: File): Promise<Pic> {
   return { name: nameFrom(file.name), src: URL.createObjectURL(blob), at: wide ? undefined : "50% 25%", wide };
 }
 
+/** "Jennie 1" and "Jennie 2" are two photos of Jennie, and so are two called "Jennie". "iPhone 15" and "iPhone 16" are two phones. */
+function together(pics: Pic[]): Pic[] {
+  const base = (p: Pic) => p.name.replace(/ \d{1,2}$/, "");
+  const groups = new Map<string, Pic[]>();
+  for (const p of pics) if (p.name) groups.set(base(p), [...(groups.get(base(p)) ?? []), p]);
+  const same = (g: Pic[]) => {
+    const n = g.map((p) => Number(p.name.slice(base(p).length)) || 1).sort((a, b) => a - b);
+    return g.length > 1 && (new Set(g.map((p) => p.name)).size === 1 || n.every((x, k) => x === k + 1));
+  };
+  return pics.flatMap((p) => {
+    const g = groups.get(base(p));
+    if (!p.name || !g || !same(g)) return [p];
+    const [first, ...more] = [...g].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return p === g[0] ? [{ ...first, name: base(first), more }] : [];
+  });
+}
+
 const shuffle = <T,>(list: T[]) => {
   const a = [...list];
   for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
   return a;
 };
-const Photo = ({ pic, className = "", children }: { pic: Pic; className?: string; children?: ReactNode }) => (
-  <span className={`ph ${pic.wide ? "wide" : ""} ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" />{pic.name && <b>{pic.name}</b>}{children}</span>
+const Photo = ({ pic, className = "", later, children }: { pic: Pic; className?: string; later?: boolean; children?: ReactNode }) => (
+  <span className={`ph ${pic.wide ? "wide" : ""} ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" fetchPriority={later ? "low" : undefined} loading={later ? "lazy" : undefined} />{pic.name && <b>{pic.name}</b>}{children}</span>
 );
+const at = new Map<string, number>();
+/** One big photo, or several to swipe through. Whichever was on show stays on show the next time around. */
+function Photos({ pic, className = "", children }: { pic: Pic; className?: string; children?: ReactNode }) {
+  const [k, setK] = useState(() => at.get(pic.src) ?? 0);
+  const strip = useRef<HTMLSpanElement>(null);
+  const shots: Shot[] = [pic, ...(pic.more ?? [])];
+  useLayoutEffect(() => { if (strip.current) strip.current.scrollLeft = k * strip.current.clientWidth; }, []);
+  if (shots.length === 1) return <Photo pic={pic} className={className}>{children}</Photo>;
+  const flip = (by: number) => (e: MouseEvent) => { e.stopPropagation(); const s = strip.current!; s.scrollTo({ left: (k + by) * s.clientWidth, behavior: "smooth" }); };
+  return (
+    <span className={`ph shots ${className}`}>
+      <span className="reel" ref={strip} onScroll={(e) => {
+        const s = e.currentTarget;
+        const now = Math.round(s.scrollLeft / s.clientWidth);
+        if (now !== k) { at.set(pic.src, now); setK(now); }
+      }}>
+        {shots.map((x, n) => <Photo key={x.src} pic={{ ...x, name: "" }} later={n !== k} />)}
+      </span>
+      {pic.name && <b>{pic.name}</b>}
+      <span className="dots" aria-hidden="true">{shots.map((x, n) => <span key={x.src} className={n === k ? "on" : ""} />)}</span>
+      {k > 0 && <span className="flip" onClick={flip(-1)}>‹</span>}{k < shots.length - 1 && <span className="flip next" onClick={flip(1)}>›</span>}
+      {children}
+    </span>
+  );
+}
 const Winner = ({ pic, title, children }: { pic: Pic; title: string; children?: ReactNode }) => (
-  <div className="a-win"><Photo pic={{ ...pic, name: "" }} /><div><small>{title}</small><h1>{pic.name}</h1>{children}</div></div>
+  <div className="a-win"><Photos pic={{ ...pic, name: "" }} /><div><small>{title}</small><h1>{pic.name}</h1>{children}</div></div>
 );
 const Strip = ({ rows }: { rows: { label: ReactNode; pic: Pic; color?: string }[] }) => (
   <ul className="a-strip">{rows.map((r, k) => <li key={k}><Photo pic={r.pic} /><i style={{ background: r.color }}>{r.label}</i></li>)}</ul>
@@ -73,10 +123,10 @@ function Versus({ pair, note, onPick, badge, stays, round }: { pair: [Pic, Pic];
   const announce = before.n > 0 && before.round !== round ? round : undefined;
   return (
     <div className={`a-vs ${stays ? "stays" : "closes"} ${before.n ? "" : "first"} ${announce ? "wait" : ""}`}>
-      {!stays && before.pic && won === null && <div className="under"><Photo pic={before.pic} /></div>}
+      {!stays && before.pic && won === null && <div className="under"><Photos pic={before.pic} /></div>}
       {announce && won === null && <h2 key={announce}>{announce}</h2>}
       {pair.map((p, k) => (
-        <button key={stays ? p.src : `${before.n}-${k}`} className={won === null ? "" : won === k ? "a-won" : "a-lost"} disabled={won !== null} onClick={() => { play("pick"); buzz(); setWon(k); }}><Photo pic={p}>{badge?.[k]}</Photo></button>
+        <button key={stays ? p.src : `${before.n}-${k}`} className={won === null ? "" : won === k ? "a-won" : "a-lost"} disabled={won !== null} onClick={() => { play("pick"); buzz(); setWon(k); }}><Photos pic={p}>{badge?.[k]}</Photos></button>
       ))}
       <em key={note} className={won === null ? "" : "gone"}>{note}</em>
     </div>
@@ -205,7 +255,7 @@ function Rank({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   return (
     <div className="a-board" ref={box} {...bind}>
       <h2>{done ? "Happy with it? Move anything around." : "Where does this one go?"}</h2>
-      <div className="a-hero" data-pic={show}><Photo key={show} pic={ten[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>
+      <div className="a-hero" data-pic={show}><Photos key={show} pic={ten[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>
       <div className="a-places">
         {ten.map((_, k) => {
           const p = put[k];
@@ -298,7 +348,7 @@ function Fmk({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
       <h2 key={`${all.length}-${asking}`}>{done ? "Tap anyone to change your mind" : <>Who would you <b style={{ color: ["#ff5c94", "#ffc53d", "#aab0cc"][asking] }}>{FATE[asking].label.toLowerCase()}</b>?</>}</h2>
       {three.map((p, k) => {
         const f = who.indexOf(k);
-        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={() => tap(k)}><Photo pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photo></button>;
+        return <button key={p.src} className={f < 0 ? "" : `f${f}`} style={{ animationDelay: `${k * 60}ms` }} onClick={() => tap(k)}><Photos pic={p}>{f >= 0 && <i key={f} style={{ background: FATE[f].color }}>{FATE[f].label}</i>}</Photos></button>;
       })}
       <button className="a-btn" disabled={!done} onClick={() => {
         const next = [...all, who as number[]];
@@ -425,7 +475,7 @@ function Tug({ set, leave }: { set: number; leave: () => void }) {
   if (!rope) return <div className="a-sum"><h1>{line === "lost" ? "No connection" : "Getting the rope…"}</h1></div>;
   const go = () => { wake(); play("swoosh"); ws.current?.send(JSON.stringify({ go: 1 })); };
   const here = rope.crowd[0] + rope.crowd[1];
-  const pics = sets[rope.set].pics as Pic[];
+  const pics = sets[rope.set].pics;
   const [us, them] = [rope.you, 1 - rope.you];
   if (phase === "lobby") return (
     <div className="a-sum a-rope">
@@ -513,18 +563,18 @@ export function Arcade() {
           const files = [...(e.target.files ?? [])];
           if (!files.length) return;
           setBusy(true);
-          mine.forEach((p) => { ready.delete(p.src); URL.revokeObjectURL(p.src); });
+          mine.flatMap((p) => [p, ...(p.more ?? [])]).forEach((p) => { ready.delete(p.src); URL.revokeObjectURL(p.src); });
           const next: Pic[] = [];
           // A few at a time, so a big selection doesn't fill up the phone's memory.
           for (let k = 0; k < files.length; k += 4) next.push(...await Promise.all(files.slice(k, k + 4).map(shrink)));
-          setMine(next); setSet(-1); setBusy(false);
+          setMine(together(next)); setSet(-1); setBusy(false);
         }} /><strong>{busy ? "One moment…" : mine.length ? `My ${mine.length} photos` : "+ My photos"}</strong><small>They stay on this phone</small></label>
       </div>
       <div className="a-games">
         {GAMES.map((g, k) => { const short = pics.length < g.min; return <button key={g.id} disabled={short} onClick={() => start(g)}>{pics.length > 0 && <Photo pic={{ ...pics[(k * 2 + 1) % pics.length], name: "" }} />}<span><b>{g.name}</b><small>{short ? `Needs ${g.min} photos` : g.line}</small></span></button>; })}
         {set >= 0 && <button onClick={() => { wake(); play("swoosh"); setTug(true); scrollTo(0, 0); }}><Photo pic={{ ...pics[15], name: "" }} /><i>Live</i><span><b>Tug of war</b><small>Every phone's a pair of hands. Tap like mad.</small></span></button>}
       </div>
-      {set >= 0 && <details><summary>Photo credits</summary><ul>{sets.flatMap((s) => s.pics).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
+      {set >= 0 && <details><summary>Photo credits</summary><ul>{sets.flatMap((s) => s.pics).flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...x, name: p.name }))).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
     </main>
   );
 }

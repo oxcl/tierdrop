@@ -15,7 +15,7 @@ body:has(.arc, .arc-menu) { background: #0c0c10; } body:has(.arc, .arc-menu) :is
 .a-vs > button { flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; position: relative; z-index: 1; transition: flex-grow .5s var(--out); } .a-vs > button:last-of-type { box-shadow: 0 -3px #0c0c10; }
 .a-vs .ph > b { font-size: 27px; padding: 60px 12px 26px; } .a-vs > button img { transition: transform .5s var(--out); } .a-vs > button:active img { transform: scale(1.03); }
 /* The loser keeps its size and slides out, instead of being squashed. */
-.a-vs > .a-won { flex-grow: 1; } .a-vs > .a-lost { flex-grow: 0; } .a-vs > .a-lost .ph { position: absolute; height: var(--half); } .a-vs > .a-lost:first-of-type .ph { bottom: 0; } .a-vs > .a-lost:last-of-type .ph { top: 0; }
+.a-vs > .a-won { flex-grow: 1; } .a-vs > .a-lost { flex-grow: 0; } .a-vs > .a-lost > .ph { position: absolute; height: var(--half); } .a-vs > .a-lost:first-of-type > .ph { bottom: 0; } .a-vs > .a-lost:last-of-type > .ph { top: 0; }
 .a-vs .a-won .ph > b { animation: a-cheer .5s var(--out) both; }
 .under { position: absolute; inset: 0; } .under .ph > b { display: none; }
 .closes > button { animation: a-from-top .55s var(--out) both; } .closes > button:last-of-type { animation-name: a-from-bottom; } .closes.wait:not(:has(.a-won)) > button { animation-delay: .85s; }
@@ -25,7 +25,7 @@ body:has(.arc, .arc-menu) { background: #0c0c10; } body:has(.arc, .arc-menu) :is
 @keyframes a-from-top { from { transform: translateY(-100%); } } @keyframes a-from-bottom { from { transform: translateY(100%); } }
 @keyframes a-open { from { flex-grow: 0; } } @keyframes a-pop { from { opacity: 0; scale: .5; } } @keyframes a-cheer { 40% { transform: scale(1.18); } }
 @keyframes a-round { from { opacity: 0; } 25%, 80% { opacity: 1; } } @keyframes a-rise { from { opacity: 0; transform: translateY(40px); } }
-@media (orientation: landscape) { .a-vs { flex-direction: row; } .a-vs > button:last-of-type { box-shadow: -3px 0 #0c0c10; } .a-vs > .a-lost .ph { height: 100%; width: 50vw; } .a-vs > .a-lost:first-of-type .ph { right: 0; } .a-vs > .a-lost:last-of-type .ph { left: 0; } @keyframes a-from-top { from { transform: translateX(-100%); } } @keyframes a-from-bottom { from { transform: translateX(100%); } } }
+@media (orientation: landscape) { .a-vs { flex-direction: row; } .a-vs > button:last-of-type { box-shadow: -3px 0 #0c0c10; } .a-vs > .a-lost > .ph { height: 100%; width: 50vw; } .a-vs > .a-lost:first-of-type > .ph { right: 0; } .a-vs > .a-lost:last-of-type > .ph { left: 0; } @keyframes a-from-top { from { transform: translateX(-100%); } } @keyframes a-from-bottom { from { transform: translateX(100%); } } }
 .a-crown { position: absolute; top: 58px; left: 50%; translate: -50%; font-style: normal; font-weight: 800; background: #ffc53d; color: #20253a; padding: 6px 14px; border-radius: 99px; } .a-vs > button + button .a-crown { top: 34px; }
 @keyframes a-in { from { opacity: 0; transform: scale(1.05); } }
 
@@ -81,5 +81,11 @@ body:has(.arc, .arc-menu) { background: #0c0c10; } body:has(.arc, .arc-menu) :is
 .arc:has(.a-win) > footer { position: absolute; inset: auto 0 0; animation: a-rise .5s .25s both; }
 /* Wide photos show whole. */
 .wide { background: #000; } .wide img { object-fit: contain; } .arc-menu .wide img { object-fit: cover; } .a-card:has(.wide) { aspect-ratio: 3 / 2; } .a-tray .a-card:has(.wide) { aspect-ratio: auto; }
-.a-win > .wide img { transform: translateY(-20%); animation: a-up .6s cubic-bezier(.22, 1, .36, 1) both; } @keyframes a-up { from { transform: none; } }
+.a-win .wide img { transform: translateY(-20%); animation: a-up .6s cubic-bezier(.22, 1, .36, 1) both; } @keyframes a-up { from { transform: none; } }
 .a-board > h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Several photos of one: a strip that swipes sideways and always stops on a photo. */
+.reel { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; } .reel::-webkit-scrollbar { display: none; } .reel > .ph { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.shots > b, .shots > i { pointer-events: none; } .dots { position: absolute; inset: auto 0 24px; display: flex; justify-content: center; gap: 5px; pointer-events: none; } .dots span { width: 7px; height: 7px; border-radius: 9px; background: #fff8; box-shadow: 0 0 4px #0008; transition: width .2s, background .2s; } .dots .on { width: 18px; background: #fff; }
+.a-vs .shots > b { padding-bottom: 38px; } .a-hero .shots > b { padding-bottom: 28px; } .a-hero .dots { bottom: 13px; } .a-fmk .dots { inset: 10px 12px auto auto; } .a-win .dots { inset: calc(50px + env(safe-area-inset-top)) 0 auto; } .under .dots, .a-won .dots, .a-lost .dots { display: none; }
+.a-win > div { pointer-events: none; } .a-win > div .a-strip { pointer-events: auto; }
+.flip { display: none; } @media (hover: hover) { .flip { position: absolute; top: calc(50% - 21px); left: 10px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #0009; font: 800 28px/1 "Nunito Variable"; padding-bottom: 4px; opacity: 0; transition: opacity .15s; cursor: pointer; } .flip.next { left: auto; right: 10px; } .shots:hover > .flip { opacity: 1; } .a-won .flip, .a-lost .flip, .under .flip { display: none; } }
