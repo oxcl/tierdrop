@@ -1,5 +1,4 @@
-"use client";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/router";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { BLITZ_MS, TIERS, next, progress, rng, type GameId, type Question, type Round, type RoundGame } from "@/lib/engine";

@@ -187,7 +187,6 @@ body:has(.lobby) .foot { display: none; }
 /* --- pictures in a new list --- */
 .pics { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; } .pics .sticker { width: 34px; }
 .items { border-radius: 26px; } .items.over { outline: 4px dashed var(--blue); outline-offset: 10px; }
-.looks { display: flex; gap: 6px; padding: 5px; border-radius: 18px; background: var(--soft); margin-top: 6px; } .looks button { flex: 1; min-height: 44px; border-radius: 14px; font: 600 17px var(--display); color: var(--muted); } .looks button[aria-pressed="true"] { background: var(--sun); color: #20253a; }
 .drafts li { min-height: 150px; } .drafts .face .sticker { animation: slam .35s var(--boing); } .drafts li.busy { opacity: 1; } .drafts li.busy .face { animation: breathe 1s ease-in-out infinite alternate; } .cutting { position: absolute; left: 50%; translate: -50%; top: 62px; padding: 5px 11px; border-radius: 12px; background: #20253a; color: #fff; white-space: nowrap; font: 600 14px/1.1 var(--display); } @keyframes breathe { to { scale: .92; } }
 section.field .rename { min-height: 44px; width: 100%; text-align: center; padding: 0 6px; margin-top: 4px; font-size: 16px; }
 .letter-tile text { font-family: var(--display); font-weight: 600; fill: #20253a; }

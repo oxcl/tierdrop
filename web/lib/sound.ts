@@ -1,5 +1,3 @@
-"use client";
-
 const NAMES = ["tap", "pick", "drop", "tick", "swoosh", "hot", "slow", "roll", "third", "second", "win"] as const;
 export type Sound = (typeof NAMES)[number];
 

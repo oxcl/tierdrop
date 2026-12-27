@@ -1,5 +1,4 @@
-"use client";
-import Link from "next/link";
+import { Link } from "@/lib/router";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Daily, Item, ListCard } from "@/lib/types";

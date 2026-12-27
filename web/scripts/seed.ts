@@ -6,7 +6,7 @@ const call = async (path: string, token: string, body: unknown, method = "POST")
     method, headers: { "content-type": "application/json", "x-tierdrop-app": "1", authorization: `Bearer ${token}` }, body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
-  return res.json();
+  return res.json() as Promise<any>;
 };
 const LISTS: Record<string, string> = {
   "Best pizza toppings": "🍍 Pineapple|🍄 Mushrooms|🥓 Bacon|🫒 Olives|🌶️ Jalapeños|🧅 Onions|🍅 Fresh tomato|🧀 Extra cheese|🐟 Anchovies|🌽 Sweetcorn",

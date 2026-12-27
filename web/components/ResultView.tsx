@@ -1,9 +1,8 @@
-"use client";
-import Link from "next/link";
+import { Link, useSite } from "@/lib/router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api";
 import { TIERS } from "@/lib/engine";
-import { SITE, posterVars } from "@/lib/site";
+import { posterVars } from "@/lib/site";
 import { buzz, play, wake } from "@/lib/sound";
 import type { Result } from "@/lib/types";
 import { Ad } from "./Ad";
@@ -91,7 +90,8 @@ export function Share({ result: r, group = false }: { result: Omit<Result, "user
   const [files, setFiles] = useState<Record<string, { file: File; url: string }>>({});
   const strip = useRef<HTMLDivElement>(null);
   const page = `/${group ? "g" : "r"}/${r.id}`;
-  const url = `${SITE}${page}`;
+  const { origin } = useSite();
+  const url = `${origin}${page}`;
   const winner = r.list.items[r.order[0]];
   const kind = kinds[at];
 

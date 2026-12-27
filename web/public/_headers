@@ -1,0 +1,8 @@
+/e/*
+  Cache-Control: public, max-age=2592000
+/logo/*
+  Cache-Control: public, max-age=2592000
+/s/*
+  Cache-Control: public, max-age=2592000
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

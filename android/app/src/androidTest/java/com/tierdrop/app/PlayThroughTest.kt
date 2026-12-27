@@ -5,6 +5,7 @@ import android.net.Uri
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -255,7 +256,12 @@ class PlayThroughTest {
         ui.waitUntil(20_000) { items.size == 7 && items.none { it.busy } }
         assertEquals(null, m.draft.error)
         assertEquals("Red Ball", items[4].name)
-        assertTrue("see-through pictures get cut out", items.drop(4).all { it.looks?.cut != null && it.image == it.looks?.cut })
+        assertTrue(items.drop(4).all { it.image != null })
+        // See-through pictures are cut out along their shape, anything else becomes a print.
+        val sticker = StickerMaker.make(ui.activity, files[0])
+        val made = BitmapFactory.decodeByteArray(sticker, 0, sticker.size)
+        assertEquals(480 to 480, made.width to made.height)
+        assertEquals(listOf(0, 255), listOf(made.getPixel(70, 70), made.getPixel(240, 235)).map(Color::alpha))
         assertTrue(has(hasText("Name every picture")))
         shot("pictures")
         ui.onAllNodes(hasContentDescription("Change this picture")).onFirst().performScrollTo().performClick()
@@ -264,11 +270,8 @@ class PlayThroughTest {
         tap(hasText("Next") and hasClickAction())
         ui.waitUntil(5_000) { items[5].name == "Blue Ball" }
         ui.onNode(hasContentDescription("Name it") and hasSetTextAction()).performTextInput("Green Ball")
-        tap(hasText("Photo") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
         tap(hasText("Done") and hasClickAction())
-        ui.waitUntil(5_000) { items[6].name == "Green Ball" && items[6].image == items[6].looks?.photo }
-        tap(hasText("All as photos"))
-        ui.waitUntil(5_000) { items.drop(4).all { it.image == it.looks?.photo } }
+        ui.waitUntil(5_000) { items[6].name == "Green Ball" }
         shot("pictures2")
         ui.onNode(hasText("Publish list")).performScrollTo().performClick()
         wait(hasText("It's live! Play it first, then send it around."))
@@ -299,7 +302,8 @@ class PlayThroughTest {
             charlotte.play(code, 1500)
             tap(hasText("Start with 3 players"))
             val mine = playTogether(turn = true)
-            assertTrue("the phone's answers count ($mine)", mine >= 7)
+            val cards = party()!!.n + 1
+            assertTrue("the phone's answers count ($mine of $cards)", mine >= cards - 2)
             assertEquals(3, party()!!.result!!.players.size)
             ending()
             ui.onNode(hasText("Next list, same people")).performScrollTo().performClick()
@@ -333,7 +337,8 @@ class PlayThroughTest {
             if (bo != null) { bo.play(code, 600); bo.host(code, "start") }
             ui.waitUntil(30_000) { party()?.phase == "play" }
             val mine = playTogether()
-            assertTrue("the phone's answers count ($mine)", mine >= 7)
+            val cards = party()!!.n + 1
+            assertTrue("the phone's answers count ($mine of $cards)", mine >= cards - 2)
             ending()
             wait(hasText("can start another round.", substring = true))
             bo?.trouble?.let { throw it }

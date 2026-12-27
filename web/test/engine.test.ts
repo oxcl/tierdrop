@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GAMES, type Round, fit, match, maxRounds, next, rank, rng, tiers, validRound } from "../lib/engine";
 import { answer } from "../scripts/sim-player";
 
-const cases = JSON.parse(readFileSync(new URL("../../shared/engine-fixtures.json", import.meta.url), "utf8"));
+import fixtures from "../../shared/engine-fixtures.json";
+
+const cases: any[] = fixtures;
 
 describe("engine", () => {
   it("reproduces the shared fixtures", () => {

@@ -1,10 +1,9 @@
-"use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { artOf } from "@/lib/art";
+import { Link, useRouter, useSite } from "@/lib/router";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api";
 import { TIERS } from "@/lib/engine";
-import { HOST, SITE, TIER_COLORS, posterVars } from "@/lib/site";
+import { TIER_COLORS, posterVars } from "@/lib/site";
 import { buzz, muted, play, setMuted, wake } from "@/lib/sound";
 import type { GroupResult, ListCard, Party as State, PartyPlayer } from "@/lib/types";
 import { Drip, Fan, Rays, Sticker, Tile } from "./bits";
@@ -59,7 +58,7 @@ export function Party({ initial, name }: { initial: State; name: string }) {
   }, [ask, gone]);
 
   // Every picture is fetched in the lobby, so nobody loses time on a card that's still loading.
-  useEffect(() => { for (const x of p.list.items) if (x.image || x.emoji) new Image().src = x.image ? `/i/${x.image}` : `/e/${encodeURIComponent(x.emoji!)}`; }, [p.list.id]);
+  useEffect(() => { for (const x of p.list.items) if (artOf(x)) new Image().src = artOf(x); }, [p.list.id]);
 
   // Phones shouldn't fall asleep while someone waits for the others.
   useEffect(() => {
@@ -125,7 +124,8 @@ function Lobby({ p, boss, host, error, act }: { p: State; boss: boolean; host: s
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
-  const url = `${SITE}/p/${p.code}`;
+  const site = useSite();
+  const url = `${site.origin}/p/${p.code}`;
   const ready = p.players.filter((x) => x.here).length >= 2;
   const invite = async () => {
     wake();
@@ -139,7 +139,7 @@ function Lobby({ p, boss, host, error, act }: { p: State; boss: boolean; host: s
       <div className="lobbytop"><button className="x" aria-label="Leave the party" onClick={leave}><X /></button></div>
       <p className="playing">Ranking <strong>{p.list.title}</strong></p>
       <div className="ticket">
-        <div><p>Join at {HOST} with code</p><h1 className="code" aria-label={`Party code ${[...p.code].join(" ")}`}>{p.code}</h1><button className="btn" onClick={invite}>Invite friends</button></div>
+        <div><p>Join at {site.host} with code</p><h1 className="code" aria-label={`Party code ${[...p.code].join(" ")}`}>{p.code}</h1><button className="btn" onClick={invite}>Invite friends</button></div>
         <img src={`/p/${p.code}/qr`} alt="QR code that opens this party" width={150} height={150} />
       </div>
       <p className="alert" role="status">{error || note}</p>

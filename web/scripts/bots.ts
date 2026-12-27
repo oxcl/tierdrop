@@ -7,10 +7,10 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url + "/")) throw new Error("
 const call = async (path: string, token = "", body?: unknown, ip = "") => {
   const res = await fetch(`${url}/api${path}`, {
     method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
-    headers: { "content-type": "application/json", "x-tierdrop-app": "1", authorization: `Bearer ${token}`, "x-forwarded-for": ip },
+    headers: { "content-type": "application/json", "x-tierdrop-app": "1", authorization: `Bearer ${token}`, "cf-connecting-ip": ip },
   });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
-  return res.json();
+  return res.json() as Promise<any>;
 };
 const { lists } = await call("/lists");
 const tokens = await Promise.all(Array.from({ length: 24 }, async (_, k) => (await call("/session", "", {}, `bot-${k}`)).token));

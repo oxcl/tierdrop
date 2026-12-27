@@ -1,21 +1,17 @@
-import sharp from "sharp";
+import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAMES, type Round, next, rng } from "../lib/engine";
 import { answer } from "../scripts/sim-player";
+import { q } from "../worker/db";
+import { call, person, setUp } from "./call";
 
-process.env.PGLITE_DIR = "memory://";
-process.env.ADMIN_TOKEN = "a-long-admin-token-for-tests";
-let api: typeof import("../app/api/[...path]/route");
-beforeAll(async () => { api = await import("../app/api/[...path]/route"); });
+const DAY = 86_400_000;
+const today = Math.floor(Date.now() / DAY);
+const ADMIN = env.ADMIN_TOKEN;
+beforeAll(setUp);
 
-async function call(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, token = "", body?: unknown, headers: Record<string, string> = {}) {
-  const res = await api[method](new Request(`http://x/api${path}`, {
-    method, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as any) : JSON.stringify(body),
-    headers: { "content-type": "application/json", "x-tierdrop-app": "1", ...(token && { authorization: `Bearer ${token}` }), ...headers },
-  }));
-  return { status: res.status, body: await res.json(), headers: res.headers };
-}
-const person = async () => (await call("POST", "/session", "", {})).body as { token: string; user: { id: string } };
+/** The start of a PNG of this size, which is all the server looks at. */
+const png = (w: number, h: number) => { const b = new Uint8Array(64); b.set([0x89, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]); new DataView(b.buffer).setUint32(16, w); new DataView(b.buffer).setUint32(20, h); return b; };
 const draft = (over = {}) => ({ title: "Test list", items: ["A", "B", "C", "D", "E", "F"].map((name) => ({ name })), games: GAMES, ...over });
 function play(n: number, seed: number, taste = Array.from({ length: n }, (_, k) => -k * 2)) {
   const rand = rng(seed);
@@ -38,15 +34,15 @@ describe("api", () => {
     expect((await call("POST", "/lists", token, draft())).status).toBe(201);
     expect((await call("POST", "/lists", token, draft(), { "content-type": "text/plain" })).status).toBe(400);
   });
-  it("checks that uploads really are pictures", async () => {
+  it("only takes finished stickers as uploads, and serves them back", async () => {
     const { token } = await person();
-    const up = (b: number[]) => call("POST", "/images", token, new Uint8Array(b), { "content-type": "image/jpeg" });
-    expect((await up([60, 115, 118, 103])).status).toBe(400);
-    // Starts like a JPEG, but isn't one.
-    expect((await up([0xff, 0xd8, 0xff, 0xe0, 1])).status).toBe(400);
-    const ok = await up([...(await sharp({ create: { width: 90, height: 60, channels: 3, background: "#3a7" } }).jpeg().toBuffer())]);
+    const up = (b: Uint8Array) => call("POST", "/images", token, b, { "content-type": "image/png" });
+    for (const bad of [new Uint8Array([60, 115, 118, 103]), png(481, 480), new Uint8Array(500)]) expect((await up(bad)).status).toBe(400);
+    expect((await up(new Uint8Array(1_100_000))).status).toBe(413);
+    const ok = await up(png(480, 480));
     expect(ok.status).toBe(201);
-    expect(ok.body.photo).toBe(ok.body.id);
+    const back = await exports.default.fetch(`https://x/i/${ok.body.id}`);
+    expect([back.status, back.headers.get("content-type"), (await back.arrayBuffer()).byteLength]).toEqual([200, "image/png", 64]);
     expect((await call("POST", "/lists", token, draft({ items: [{ name: "A", image: "logo-firefox" }, { name: "B" }, { name: "C" }, { name: "D" }] }))).status).toBe(201);
     expect((await call("POST", "/lists", token, draft({ items: [{ name: "A", image: "logo-nope" }, { name: "B" }, { name: "C" }, { name: "D" }] }))).status).toBe(400);
     const items = [{ name: "A", image: ok.body.id }, { name: "B" }, { name: "C" }, { name: "D" }];
@@ -88,8 +84,8 @@ describe("api", () => {
     for (let k = 0; k < 2; k++) await call("POST", "/reports", (await person()).token, { kind: "list", id, reason: "x" });
     expect((await call("GET", `/lists/${id}`)).status).toBe(404);
     expect((await call("GET", "/admin/reports", maker.token)).status).toBe(403);
-    expect((await call("GET", "/admin/reports", process.env.ADMIN_TOKEN)).body[0].reports).toBe(3);
-    await call("POST", "/admin/moderate", process.env.ADMIN_TOKEN, { action: "restore", id });
+    expect((await call("GET", "/admin/reports", ADMIN)).body[0].reports).toBe(3);
+    await call("POST", "/admin/moderate", ADMIN, { action: "restore", id });
     expect((await call("GET", `/lists/${id}`)).status).toBe(200);
   });
   it("serves one featured list a day and counts streaks", async () => {
@@ -97,38 +93,33 @@ describe("api", () => {
     expect((await call("GET", "/daily")).body.daily).toBeNull();
     const { id } = (await call("POST", "/lists", maker.token, draft({ title: "Daily one" }))).body;
     expect((await call("GET", "/daily")).body.daily).toBeNull();
-    await call("POST", "/admin/moderate", process.env.ADMIN_TOKEN, { action: "feature", id });
+    await call("POST", "/admin/moderate", ADMIN, { action: "feature", id });
     const p = await person();
     expect((await call("GET", "/daily", p.token)).body.daily).toMatchObject({ list: { id }, streak: 0, played: null, playersToday: 0 });
     const played = (await call("POST", "/plays", p.token, { listId: id, rounds: play(6, 3) })).body.id;
     expect((await call("GET", "/daily", p.token)).body.daily).toMatchObject({ streak: 1, played, playersToday: 1 });
-    const { q } = await import("../lib/db");
     const older = (await call("POST", "/lists", maker.token, draft({ title: "Daily two" }))).body.id;
-    await q("insert into dailies values ((now() at time zone 'utc')::date - 1, $1)", [older]);
+    await q("insert into dailies values (?, ?)", today - 1, older);
     const y = (await call("POST", "/plays", p.token, { listId: older, rounds: play(6, 4) })).body.id;
-    await q("update plays set created_at = created_at - interval '1 day' where id = $1", [y]);
+    await q("update plays set created_at = created_at - ? where id = ?", DAY, y);
     expect((await call("GET", "/daily", p.token)).body.daily.streak).toBe(2);
     expect((await call("GET", "/daily", maker.token)).body.daily.streak).toBe(0);
     // Finished just after midnight: still yesterday's.
-    await q("update plays set created_at = ((now() at time zone 'utc')::date + interval '10 minutes') at time zone 'utc' where id = $1", [y]);
+    await q("update plays set created_at = ? where id = ?", today * DAY + 600_000, y);
     expect((await call("GET", "/daily", p.token)).body.daily.streak).toBe(2);
     // Three accounts can't take it down, an admin can, and another list steps in.
     for (let k = 0; k < 3; k++) await call("POST", "/reports", (await person()).token, { kind: "list", id, reason: "spam" });
     expect((await call("GET", "/daily")).body.daily.list.id).toBe(id);
-    await call("POST", "/admin/moderate", process.env.ADMIN_TOKEN, { action: "feature", id: older });
-    await call("POST", "/admin/moderate", process.env.ADMIN_TOKEN, { action: "hide", id });
+    await call("POST", "/admin/moderate", ADMIN, { action: "feature", id: older });
+    await call("POST", "/admin/moderate", ADMIN, { action: "hide", id });
     expect((await call("GET", "/daily")).body.daily.list.id).toBe(older);
   });
-  it("suggests fitting emoji and draws them as stickers", async () => {
+  it("suggests fitting emoji", async () => {
     const names = ["Pizza", "Tacos", "Cherries", "Dark chocolate", "Sushi", "Paddington 2", "Zxqv"];
     const { emoji } = (await call("POST", "/emoji", "", { names })).body;
     expect(emoji.slice(0, 5)).toEqual(["🍕", "🌮", "🍒", "🍫", "🍣"]);
     expect(emoji[6]).toBeNull();
     expect((await call("POST", "/emoji", "", { names: ["Milk chocolate"], used: ["🍫"] })).body.emoji).toEqual([null]);
-    const { sticker } = await import("../lib/sticker");
-    for (const e of ["🍕", "🌶️", "🌶", "☀", "🇫🇷", "❤️"]) expect((await sticker(e))?.length, e).toBeGreaterThan(2000);
-    expect(await sticker("../../package")).toBeNull();
-    expect(await sticker("A")).toBeNull();
   });
   it("blocks people, stops strangers deleting lists, and erases everything on request", async () => {
     const maker = await person();
@@ -142,5 +133,21 @@ describe("api", () => {
     expect((await call("DELETE", "/me", maker.token)).status).toBe(200);
     expect((await call("GET", `/lists/${id}`)).status).toBe(404);
     expect((await call("GET", "/me", maker.token)).status).toBe(401);
+  });
+  it("renders pages for people, link previews and the app's own navigation", async () => {
+    const { token, user } = await person();
+    const { id } = (await call("POST", "/lists", token, draft({ title: "</script><b>$& & co" }))).body;
+    const get = (path: string) => exports.default.fetch(`https://x${path}`, { redirect: "manual", headers: { authorization: `Bearer ${token}` } });
+    const html = await (await get(`/l/${id}`)).text();
+    expect(html).toContain("<title>&#60;/script&#62;&#60;b&#62;$&#38; &#38; co | Tierdrop</title>");
+    expect(html).not.toContain("</script><b>");
+    expect(html).toContain('<nav class="top">');
+    const page = (await (await get(`/_page/l/${id}?new`)).json()) as any;
+    expect(page).toMatchObject({ path: `/l/${id}?new`, view: { kind: "list", isNew: true, list: { authorId: user.id } } });
+    for (const path of ["/", "/create", "/me", "/privacy", "/terms"]) expect((await get(path)).status, path).toBe(200);
+    for (const path of ["/nope", "/l/nope", "/r/nope", "/g/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
+    const { code } = (await call("POST", "/parties", token, { listId: id, name: "Ana" })).body;
+    expect((await get(`/p/${code.toLowerCase()}`)).headers.get("location")).toBe(`/p/${code}`);
+    expect((await get(`/p/${code}/qr`)).headers.get("content-type")).toBe("image/png");
   });
 });

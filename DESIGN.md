@@ -1,6 +1,6 @@
 # Tierdrop design
 
-**Items are stickers.** Every item is a die-cut sticker with a white border and a hard drop shadow, never a small icon in a grey box. Emoji art comes from `/e/<emoji>`, uploads and logos from `/i/<id>`. All of them are finished stickers, so clients just show the picture and never frame or crop it. Letter tiles are drawn to match. Names sit on white tags with ink text, so they read on any colour.
+**Items are stickers.** Every item is a die-cut sticker with a white border and a hard drop shadow, never a small icon in a grey box. Emoji art comes from `/e/`, logos from `/logo/` and uploads from `/i/`. All of them are finished stickers, so clients just show the picture and never frame or crop it. Letter tiles are drawn to match. Names sit on white tags with ink text, so they read on any colour.
 
 **Every game is a place.** The play screen is a full-bleed stage and content fills it. No white pages, no empty lower half. The next stage opens as a circle from where the player last touched.
 
@@ -28,8 +28,6 @@
 
 **Words.** Short, spoken, a bit cheeky. Say what happened, never "Oops". Fredoka for display, Nunito for text.
 
-**Uploads become stickers on the server** (`web/lib/photo.ts`), in up to two looks:
-- *Cut out*: logos by their own outline or by removing a plain white background, people and things by a small model.
-- *Photo*: a print with rounded corners that keeps its shape. Wide pictures start this way, because in a scene the surroundings are the point. Film bars come off.
-
-White logos sit on a dark tile, or nobody would see them. The maker can switch looks for one picture or for all of them.
+**Uploads become stickers on the player's device** (`web/lib/picture.ts`, `StickerMaker.kt`). The picture decides the look:
+- *Transparent background*: cut out along its own shape. White logos go on a dark tile.
+- *Anything else*: a print with rounded corners that keeps its shape. Never remove a background.

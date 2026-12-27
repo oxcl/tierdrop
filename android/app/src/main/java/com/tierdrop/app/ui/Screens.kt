@@ -48,7 +48,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -450,9 +449,7 @@ private fun Create(m: AppModel) {
             Btn("Add", small = true, enabled = d.text.isNotBlank() && d.items.size < MAX_ITEMS) { m.add(d.text) }
         }
         Btn("Add photos", Modifier.fillMaxWidth().padding(top = 10.dp), Look.Quiet, d.items.size < MAX_ITEMS, small = true) { many.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-        Body("Type a name and we'll find a sticker or logo for it. Or add photos, as many as you like, and we'll cut them out. You can paste a whole list, one per line.", Modifier.padding(vertical = 10.dp), 15, C.muted)
-        val both = d.items.filter { it.looks?.cut != null }
-        if (both.size > 1) Choice("All cut out", "All as photos", both.all { it.image == it.looks?.cut }, both.all { it.image == it.looks?.photo }, Modifier.padding(bottom = 10.dp)) { cut -> both.forEach { x -> x.image = x.looks?.run { if (cut) this.cut else photo } } }
+        Body("Type a name and we'll find a sticker or logo for it. Or add photos, as many as you like. Transparent PNGs become cut-out stickers. You can paste a whole list, one per line.", Modifier.padding(vertical = 10.dp), 15, C.muted)
         for (row in d.items.chunked(3)) Row(Modifier.padding(bottom = 10.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
             for (x in row) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(C.soft)) {
                 val label = x.name.ifEmpty { "this picture" }
@@ -476,12 +473,10 @@ private fun Create(m: AppModel) {
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                         DraftSticker(target, Modifier.size(150.dp))
-                        val looks = target.looks
-                        if (looks?.cut != null) Choice("Cut out", "Photo", target.image == looks.cut, target.image == looks.photo) { target.image = if (it) looks.cut else looks.photo }
                         Field(name, { name = it.take(40) }, "Name it", keys = KeyboardOptions(KeyboardCapitalization.Words, imeAction = if (next != null) ImeAction.Next else ImeAction.Done), actions = KeyboardActions { done() })
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Btn(if (looks != null) "New photo" else "Photo", look = Look.Quiet, small = true, enabled = !target.busy) { m.rename(target, name); one.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-                            Field("", { typed -> Draft.emojiIn(typed)?.let { target.emoji = it; target.image = null; target.looks = null; target.mine = true } }, "Emoji", Modifier.weight(1f))
+                            Btn(if (target.image != null && target.mine) "New photo" else "Photo", look = Look.Quiet, small = true, enabled = !target.busy) { m.rename(target, name); one.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                            Field("", { typed -> Draft.emojiIn(typed)?.let { target.emoji = it; target.image = null; target.mine = true } }, "Emoji", Modifier.weight(1f))
                         }
                     }
                 },
@@ -525,19 +520,9 @@ private fun DraftSticker(x: DraftItem, modifier: Modifier) = Box(modifier.aspect
     if (local == null) Sticker(Item(x.name, x.emoji, x.image), Modifier.fillMaxSize())
     else {
         AsyncImage(local, null, Modifier.fillMaxSize(.94f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(4.dp).clip(RoundedCornerShape(17.dp)), contentScale = ContentScale.Crop)
-        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(C.ink).padding(8.dp, 3.dp)) { Body("Cutting…", size = 13, color = Color.White, bold = true) }
+        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(C.ink).padding(8.dp, 3.dp)) { Body("Making…", size = 13, color = Color.White, bold = true) }
     }
 }
-
-/** Two looks side by side. Neither is lit when a list mixes them. */
-@Composable
-private fun Choice(a: String, b: String, onA: Boolean, onB: Boolean, modifier: Modifier = Modifier, pick: (first: Boolean) -> Unit) =
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.soft).padding(4.dp), Arrangement.spacedBy(4.dp)) {
-        for ((text, on) in listOf(a to onA, b to onB)) Box(
-            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(13.dp)).background(if (on) C.sun else Color.Transparent).selectable(on, role = Role.RadioButton) { pick(text == a) },
-            Alignment.Center,
-        ) { Title(text, size = 16, color = if (on) C.ink else C.muted) }
-    }
 
 // --- you -------------------------------------------------------------------------------------
 

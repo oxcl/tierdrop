@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tierdrop",
+  "main": "worker/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // Pages and the API run the Worker. These folders are plain files, which are free to serve.
+    "run_worker_first": ["/*", "!/assets/*", "!/e/*", "!/logo/*", "!/s/*", "!/fonts/*", "!/icon.svg"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "tierdrop", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "tierdrop-pictures" }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LIMITS", "class_name": "Limiter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] }],
+  "vars": {
+    // Shown on the privacy and terms pages.
+    "CONTACT_EMAIL": "",
+    // Google AdSense, e.g. ca-pub-1234567890123456. Ads stay off while these are empty.
+    "ADSENSE_CLIENT": "",
+    "ADSENSE_SLOT": "",
+    // SHA-256 of the Android signing key (Play Console > App integrity) so links open the app.
+    "ANDROID_CERT_SHA256": ""
+  },
+  "dev": { "port": 3000 },
+  "observability": { "enabled": true }
+}

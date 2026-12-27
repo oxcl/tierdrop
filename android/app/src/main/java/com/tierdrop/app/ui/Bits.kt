@@ -1,6 +1,5 @@
 package com.tierdrop.app.ui
 
-import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -189,9 +188,17 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
     )
 
 /** Where an item's art lives, if it has any. */
-internal fun picture(item: Item) = if (item.image != null) "${BuildConfig.BASE_URL}/i/${item.image}" else item.emoji?.let { "${BuildConfig.BASE_URL}/e/${Uri.encode(it)}" }
+internal fun picture(item: Item): String? {
+    val (image, emoji) = item.image to item.emoji
+    return BuildConfig.BASE_URL + when {
+        image != null -> if (image.startsWith("logo-")) "/logo/${image.drop(5)}.webp" else "/i/$image"
+        // Text and keyboards disagree about the invisible "show as picture" mark, so it's left out.
+        emoji != null -> "/e/" + emoji.codePoints().toArray().filter { it != 0xfe0f }.joinToString("-") { it.toString(16) } + ".webp"
+        else -> return null
+    }
+}
 
-/** An item as a die-cut sticker: emoji art, an upload or logo (the server makes stickers of those too), or its first letter. Decorative: the name is always next to it. */
+/** An item as a die-cut sticker: emoji art, an upload or logo (stickers already), or its first letter. Decorative: the name is always next to it. */
 @Composable
 fun Sticker(item: Item, modifier: Modifier = Modifier, tint: ColorFilter? = null) {
     BoxWithConstraints(modifier.aspectRatio(1f).clearAndSetSemantics {}, Alignment.Center) {

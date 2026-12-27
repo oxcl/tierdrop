@@ -1,17 +1,12 @@
 package com.tierdrop.app
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.edit
-import androidx.exifinterface.media.ExifInterface
 import com.tierdrop.app.engine.Question
 import com.tierdrop.app.engine.Round
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -119,10 +114,6 @@ private data class Today(val daily: Daily?)
 @Serializable
 data class Suggested(val emoji: List<String?>, val logos: Map<String, String> = emptyMap())
 
-/** An uploaded picture as stickers. [id] is the look the server would pick, and [cut] is missing when nothing could be cut out. */
-@Serializable
-data class Looks(val id: String, val cut: String? = null, val photo: String)
-
 @Serializable
 private data class Names(val names: List<String>, val used: List<String>, val all: List<String>)
 
@@ -155,7 +146,6 @@ class ApiException(message: String, val status: Int = 0) : Exception(message)
 class Api(private val context: Context) {
     val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
     /** For a live party, where a late answer is as bad as none. */
-    private val patient = http.newBuilder().callTimeout(90, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     private val quick = http.newBuilder().callTimeout(7, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true }
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
@@ -200,9 +190,10 @@ class Api(private val context: Context) {
         token = null
     }
 
-    suspend fun upload(uri: Uri): Looks {
-        val (bytes, type) = withContext(Dispatchers.IO) { shrink(uri) }
-        return signedIn { call("POST", "/images", bytes.toRequestBody(type.toMediaType())) }
+    /** Makes a sticker of the picture and saves that. */
+    suspend fun upload(uri: Uri): String {
+        val sticker = withContext(Dispatchers.Default) { StickerMaker.make(context, uri) }
+        return signedIn { call<Made>("POST", "/images", sticker.toRequestBody("image/webp".toMediaType())).id }
     }
 
     /** What the picture's file is called, or null. */
@@ -255,7 +246,7 @@ class Api(private val context: Context) {
             val url = "${BuildConfig.BASE_URL}/api$path".toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
             val req = Request.Builder().url(url).method(method, body).header("X-Tierdrop-App", "1")
             token?.let { req.header("Authorization", "Bearer $it") }
-            (if (path.startsWith("/parties/")) quick else if (path == "/images") patient else http).newCall(req.build()).execute().use { res ->
+            (if (path.startsWith("/parties/")) quick else http).newCall(req.build()).execute().use { res ->
                 val text = res.body.string()
                 if (!res.isSuccessful) throw ApiException(runCatching { json.decodeFromString<Problem>(text) }.getOrDefault(Problem()).error, res.code)
                 text
@@ -271,25 +262,6 @@ class Api(private val context: Context) {
             Log.w("Tierdrop", "Request failed", e)
             throw ApiException("Can't reach Tierdrop. Check your connection and try again.")
         }
-    }
-
-    /** At most 1024 px in its own shape, re-encoded: quick to send, and location data in the photo is gone. See-through parts stay. */
-    private fun shrink(uri: Uri): Pair<ByteArray, String> {
-        val open = { context.contentResolver.openInputStream(uri) ?: throw ApiException("That picture didn't load.") }
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open().use { BitmapFactory.decodeStream(it, null, size) }
-        val long = maxOf(size.outWidth, size.outHeight)
-        if (long <= 0) throw ApiException("That file isn't a picture we can read.")
-        val load = BitmapFactory.Options().apply { inSampleSize = maxOf(1, Integer.highestOneBit(long / 1024)) }
-        val raw = open().use { BitmapFactory.decodeStream(it, null, load) } ?: throw ApiException("That picture didn't load.")
-        val turn = open().use { ExifInterface(it).rotationDegrees }
-        val scale = minOf(1f, 1024f / maxOf(raw.width, raw.height))
-        val m = Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }
-        val bitmap = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
-        val clear = bitmap.hasAlpha() && IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }.any { it ushr 24 < 250 }
-        val out = ByteArrayOutputStream()
-        bitmap.compress(if (clear) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, out)
-        return out.toByteArray() to if (clear) "image/png" else "image/jpeg"
     }
 }
 

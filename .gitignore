@@ -1,9 +1,5 @@
 node_modules/
-.next/
-.data/
 .env*
-!.env.example
-next-env.d.ts
 *.tsbuildinfo
 .gradle/
 build/
@@ -12,4 +8,10 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
-*.onnx
+.dev.vars
+.wrangler/
+dist/
+web/public/e/
+web/public/logo/
+web/lib/logos.json
+worker-configuration.d.ts

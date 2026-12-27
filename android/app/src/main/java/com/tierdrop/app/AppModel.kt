@@ -210,9 +210,7 @@ class AppModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         item.preview = uri
         draft.error = null
         try {
-            val looks = uploads.withPermit { api.upload(uri) }
-            item.looks = looks
-            item.image = looks.id
+            item.image = uploads.withPermit { api.upload(uri) }
             item.mine = true
         } catch (e: Exception) {
             draft.error = e.say()
@@ -335,7 +333,7 @@ class HomeState {
 }
 
 @Serializable
-class SavedItem(val name: String, val emoji: String? = null, val image: String? = null, val mine: Boolean = true, val looks: Looks? = null)
+class SavedItem(val name: String, val emoji: String? = null, val image: String? = null, val mine: Boolean = true)
 
 @Serializable
 class SavedDraft(val title: String, val items: List<SavedItem>, val games: List<String>)
@@ -347,7 +345,6 @@ class DraftItem(name: String, emoji: String?) {
     var image by mutableStateOf<String?>(null)
     /** The maker chose this picture, so suggestions leave it alone. */
     var mine by mutableStateOf(emoji != null)
-    var looks by mutableStateOf<Looks?>(null)
     /** The picture on this phone, while the server makes a sticker of it. */
     var preview by mutableStateOf<Uri?>(null)
     val busy get() = preview != null
@@ -372,11 +369,11 @@ class Draft {
         return items.drop(before)
     }
 
-    fun save() = SavedDraft(title, items.map { SavedItem(it.name, it.emoji, it.image, it.mine, it.looks) }, games.toList())
+    fun save() = SavedDraft(title, items.map { SavedItem(it.name, it.emoji, it.image, it.mine) }, games.toList())
 
     fun restore(d: SavedDraft) {
         title = d.title
-        items.addAll(d.items.filter { it.name.isNotEmpty() || it.image != null }.map { x -> DraftItem(x.name, x.emoji).apply { image = x.image; mine = x.mine; looks = x.looks } })
+        items.addAll(d.items.filter { it.name.isNotEmpty() || it.image != null }.map { x -> DraftItem(x.name, x.emoji).apply { image = x.image; mine = x.mine } })
         games.clear()
         games.addAll(d.games.filter { it in GAMES })
     }

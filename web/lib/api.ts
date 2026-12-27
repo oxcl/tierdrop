@@ -1,5 +1,3 @@
-"use client";
-
 export async function api<T = any>(path: string, method = "GET", body?: unknown, retry = true, ms = body instanceof Blob ? 60_000 : 30_000): Promise<T> {
   const blob = body instanceof Blob;
   let res: Response;
@@ -16,7 +14,7 @@ export async function api<T = any>(path: string, method = "GET", body?: unknown,
     await api("/session", "POST", {}, false);
     return api(path, method, body, false, ms);
   }
-  const data = await res.json().catch(() => null);
+  const data = (await res.json().catch(() => null)) as any;
   if (!res.ok) throw new Error(data?.error ?? "Something broke. Try again.");
   if (data === null) throw new Error("That didn't arrive in one piece. Try again.");
   return data;

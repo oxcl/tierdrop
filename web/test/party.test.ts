@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAMES, type Question, evidence, rng } from "../lib/engine";
-import { alike, nextCard, settle, typical, verdict } from "../lib/party";
+import { alike, nextCard, settle, typical, verdict } from "../worker/party";
+import { call, person, setUp, tamper } from "./call";
 
-process.env.PGLITE_DIR ??= "memory://party";
-let call: (method: string, path: string, token?: string, body?: unknown) => Promise<{ status: number; body: any }>;
 const names = ["Pizza", "Tacos", "Sushi", "Ramen", "Falafel", "Curry"];
 const items = names.map((name) => ({ name, emoji: null, image: null }));
 
@@ -24,19 +23,8 @@ function pick({ g, i }: Question, order: number[]): number[] {
   }
 }
 
-beforeAll(async () => {
-  const { POST, GET } = await import("../app/api/[...path]/route");
-  call = async (method, path, token, body) => {
-    const req = new Request(`http://x/api${path}`, {
-      method, headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { "content-type": "application/json" }), "x-tierdrop-app": "1", "x-forwarded-for": "party" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const res = await (method === "GET" ? GET : POST)(req);
-    return { status: res.status, body: await res.json() };
-  };
-});
-const person = async () => (await call("POST", "/session", undefined, {})).body as { token: string; user: { id: string } };
-const rewind = async (code: string) => (await import("../lib/db")).q("update parties set deadline = now() - interval '1 second' where code = $1", [code]);
+beforeAll(setUp);
+const rewind = (code: string) => tamper(code, (live) => { live.deadline = Date.now() - 1000; });
 
 describe("comparing answers", () => {
   it("knows same from opposite in every game", () => {
@@ -144,13 +132,12 @@ describe("parties", () => {
   });
 
   it("doesn't wait for people who vanished, and hands over the host", async () => {
-    const { q } = await import("../lib/db");
     const [ana, bo, cy] = [await person(), await person(), await person()];
     const listId = (await call("POST", "/lists", ana.token, { title: "Dinner", items, games: ["duel"] })).body.id;
     const { code } = (await call("POST", "/parties", ana.token, { listId, name: "Ana" })).body;
     for (const [p, name] of [[bo, "Bo"], [cy, "Cy"]] as const) await call("POST", `/parties/${code}/join`, p.token, { name });
     await call("POST", `/parties/${code}/host`, ana.token, { do: "start" });
-    await q("update party_players set seen_at = now() - interval '1 minute' where code = $1 and user_id = $2", [code, ana.user.id]);
+    await tamper(code, (live) => { live.seats[0].seen -= 60_000; });
     await call("POST", `/parties/${code}/answer`, bo.token, { n: 0, a: [0] });
     const v = (await call("POST", `/parties/${code}/answer`, cy.token, { n: 0, a: [0] })).body;
     expect(v).toMatchObject({ phase: "show", hostId: bo.user.id, verdict: { text: "Great minds!" } });
@@ -170,6 +157,7 @@ describe("parties", () => {
   });
 
   it("fills up, and makes guessing codes slow", async () => {
+    const guesser = { "cf-connecting-ip": "10.9.9.9" };
     const host = await person();
     const listId = (await call("POST", "/lists", host.token, { title: "Dinner", items, games: ["duel"] })).body.id;
     const { code } = (await call("POST", "/parties", host.token, { listId, name: "Host" })).body;
@@ -178,13 +166,12 @@ describe("parties", () => {
     expect(joined.filter((j) => j.status === 200)).toHaveLength(11);
     const v = (await call("GET", `/parties/${code}`, host.token)).body;
     expect(new Set(v.players.map((p: any) => p.face)).size).toBe(12);
-    expect((await call("GET", "/parties/AAAA")).status).toBe(404);
-    for (let k = 0; k < 40; k++) await call("GET", "/parties/AAAA");
-    expect((await call("GET", "/parties/AAAA")).status).toBe(429);
+    expect((await call("GET", "/parties/AAAA", "", undefined, guesser)).status).toBe(404);
+    for (let k = 0; k < 40; k++) await call("GET", "/parties/AAAA", "", undefined, guesser);
+    expect((await call("GET", "/parties/AAAA", "", undefined, guesser)).status).toBe(429);
     // Every way of asking counts, but whoever is already in keeps playing.
-    expect((await call("POST", `/parties/AAAA/answer`, crowd[0].token, { n: 0, a: [0] })).status).toBe(429);
-    expect((await call("GET", `/parties/${code}`, host.token)).status).toBe(200);
-    (globalThis as any).partyMisses.clear();
+    expect((await call("POST", `/parties/AAAA/answer`, crowd[0].token, { n: 0, a: [0] }, guesser)).status).toBe(429);
+    expect((await call("GET", `/parties/${code}`, host.token, undefined, guesser)).status).toBe(200);
   });
 
   it("leaves out people who answered and then left", async () => {

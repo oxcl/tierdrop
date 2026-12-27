@@ -1,6 +1,3 @@
-export const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-export const HOST = SITE.replace(/^https?:\/\//, "");
-export const CONTACT = process.env.CONTACT_EMAIL ?? "";
 export const TIER_COLORS = ["#ff5a5f", "#ff9a3d", "#ffc53d", "#2bcb92", "#4a9bff"];
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7);
 /** [background, darker edge]. White display text is readable on all of them. */

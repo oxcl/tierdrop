@@ -1,5 +1,5 @@
-"use client";
-import Link from "next/link";
+import { artOf } from "@/lib/art";
+import { Link } from "@/lib/router";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { posterVars, tileColor } from "@/lib/site";
 import type { Item, ListCard } from "@/lib/types";
@@ -36,13 +36,13 @@ export function Drip({ mood = "happy", size = 120, crown = false, look = 0 }: { 
 }
 
 /** An item as a die-cut sticker: emoji art, a framed photo, or its first letter. Its name is always shown nearby, so it's decorative. */
-export function Sticker({ item, style, className = "" }: { item: Item; style?: CSSProperties; className?: string }) {
+export function Sticker({ item, style, className = "", lazy }: { item: Item; style?: CSSProperties; className?: string; lazy?: boolean }) {
   const [broken, setBroken] = useState("");
-  // Uploads and logos come from the server as finished stickers, just like the emoji art.
-  const src = item.image ? `/i/${item.image}` : item.emoji ? `/e/${encodeURIComponent(item.emoji)}` : "";
+  // Uploads and logos are finished stickers, just like the emoji art.
+  const src = artOf(item);
   if (src && broken !== src)
-    return <img className={`sticker ${className}`} src={src} alt="" draggable={false} style={style} onError={() => setBroken(src)} />;
-  // Drawn like the server's photo stickers, so a list can mix them.
+    return <img className={`sticker ${className}`} src={src} alt="" draggable={false} loading={lazy ? "lazy" : undefined} style={style} onError={() => setBroken(src)} />;
+  // Drawn like the photo stickers, so a list can mix them.
   return (
     <svg className={`sticker letter-tile ${className}`} style={style} viewBox="0 0 480 480" aria-hidden="true">
       <rect x="25" y="32" width="430" height="430" rx="68" fill="#14172c" fillOpacity=".24" /><rect x="25" y="21" width="430" height="430" rx="68" fill="#fff" /><rect x="42" y="38" width="396" height="396" rx="52" fill={tileColor(item.name)} />
@@ -52,8 +52,8 @@ export function Sticker({ item, style, className = "" }: { item: Item; style?: C
 }
 
 /** Three overlapping stickers, used on covers. */
-export const Fan = ({ items }: { items: Item[] }) => (
-  <span className="fan">{[items[1], items[2], items[0]].filter(Boolean).map((x) => <Sticker key={x.name} item={x} />)}</span>
+export const Fan = ({ items, lazy }: { items: Item[]; lazy?: boolean }) => (
+  <span className="fan">{[items[1], items[2], items[0]].filter(Boolean).map((x) => <Sticker key={x.name} item={x} lazy={lazy} />)}</span>
 );
 
 export const Rays = () => <span className="rays" aria-hidden="true" />;
@@ -61,7 +61,7 @@ export const Rays = () => <span className="rays" aria-hidden="true" />;
 export function Tile({ list: l, children }: { list: Pick<ListCard, "id" | "title" | "items" | "count" | "players">; children?: ReactNode }) {
   return (
     <span className="tile" style={posterVars(l.id)}>
-      <Fan items={l.items} />
+      <Fan items={l.items} lazy />
       <strong>{l.title}</strong>
       <small>{children ?? <>{l.count} item{l.count !== 1 && "s"}{l.players > 0 && ` · ${l.players.toLocaleString("en")} played`}</>}</small>
     </span>

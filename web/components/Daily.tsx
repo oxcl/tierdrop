@@ -1,6 +1,4 @@
-"use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/lib/router";
 import { useEffect, useState } from "react";
 import { posterVars } from "@/lib/site";
 import type { Daily as Data } from "@/lib/types";
