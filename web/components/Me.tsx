@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Link } from "@/lib/router";
 import type { Pic, SetCard } from "@/lib/types";
+import { Install } from "./Install";
 import { Photo } from "./photo";
 
 type Data = { user: { id: string; name: string }; sets: SetCard[]; results: { id: string; set: string; top: Pic }[] };
@@ -27,6 +28,7 @@ export function Me() {
         <input aria-label="Your name" placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /><button className="a-btn quiet">Save</button>
       </form>
       <p className="note" role="status">{note}</p>
+      <Install />
       <h2>Your sets</h2>
       <div className="pile">
         <Link className="plus" href="/create">+ New set</Link>

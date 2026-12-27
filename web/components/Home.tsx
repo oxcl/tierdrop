@@ -5,6 +5,7 @@ import { Link } from "@/lib/router";
 import { type SetCard, toCard } from "@/lib/types";
 import { Ad } from "./Ad";
 import { Card, about } from "./Card";
+import { Install } from "./Install";
 import { Photo } from "./photo";
 
 const Shelf = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2><div className="h-row">{children}</div></section>;
@@ -48,6 +49,7 @@ export function Home({ cards }: Extract<View, { kind: "home" }>) {
       </Shelf>}
       <Shelf title="Popular">{popular.map((s, k) => <Card key={s.id} set={s} rank={k + 1} turn={1} />)}</Shelf>
       <Link className="h-make" href="/create"><span><strong>Your friends, your crushes, your lunch</strong><small>Add your own photos, send the link, settle it.</small></span><b className="a-btn">Create</b></Link>
+      <Install />
       <Shelf title="New">{fresh.map((s) => <Card key={s.id} set={s} turn={2} />)}</Shelf>
       <Ad />
       <h2>Everything</h2>

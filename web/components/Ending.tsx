@@ -5,6 +5,7 @@ import { type Round, together } from "@/lib/mix";
 import { useSite } from "@/lib/router";
 import { play } from "@/lib/sound";
 import type { Pic, PhotoSet } from "@/lib/types";
+import { Ad } from "./Ad";
 import { Photo, Photos } from "./photo";
 
 export const Winner = ({ pic, title, children }: { pic: Pic; title: string; children?: ReactNode }) => (
@@ -41,6 +42,7 @@ export function Finale({ set, rounds, top, share, name, vs }: { set: PhotoSet; r
         {rounds.map((r, k) => <section key={k}><h2>{rounds.length > 1 && <small>Round {k + 1}</small>}{gameOf(r.game)!.name}{vs && vs.rounds[k]?.game === r.game && <i>{alike(r.game, r.outcome, vs.rounds[k].outcome)}% the same</i>}</h2><Recap set={set} round={r} /></section>)}
         {rounds.some((r) => r.crowd?.some((x) => x !== null)) && <p className="hint">The numbers: how many people did the same</p>}
       </div>
+      <Ad />
     </div>
   );
 }

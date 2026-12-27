@@ -5,6 +5,7 @@ import { hydrateRoot } from "react-dom/client";
 import type { Page } from "@/lib/page";
 import type { Router } from "@/lib/router";
 import { App } from "@/components/App";
+import { watchInstall } from "@/lib/install";
 
 const load = async (to: string): Promise<Page> => {
   const res = await fetch(`/_page${to}`);
@@ -38,4 +39,5 @@ function Site({ first }: { first: Page }) {
   return <App page={page} router={router} visit={visit} />;
 }
 
+watchInstall();
 hydrateRoot(document.getElementById("root")!, <Site first={JSON.parse(document.getElementById("data")!.textContent!)} />);

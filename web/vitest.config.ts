@@ -6,6 +6,6 @@ export default defineConfig({
   resolve: { alias: { "@": import.meta.dirname } },
   plugins: [cloudflareTest(async () => ({
     wrangler: { configPath: "./wrangler.jsonc" },
-    miniflare: { bindings: { ADMIN_TOKEN: "a-long-admin-token-for-tests", MIGRATIONS: await readD1Migrations("migrations") } },
+    miniflare: { bindings: { ADSENSE_CLIENT: "pub-1234567890123456", ADSENSE_SLOT: "1234567890", ADMIN_TOKEN: "a-long-admin-token-for-tests", MIGRATIONS: await readD1Migrations("migrations") } },
   }))],
 });

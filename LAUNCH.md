@@ -45,8 +45,14 @@ Then add two repository secrets on GitHub, under Settings > Secrets and variable
 
 The app targets Android 16 (API 36), which Google Play has required since 31 August 2026.
 
-## Ads (later)
-- **Website:** set `ADSENSE_CLIENT` and `ADSENSE_SLOT` in `wrangler.jsonc` and deploy. Slots are already on the front page and on every set, and `/ads.txt` is served for you. AdSense approval usually needs real content and traffic.
-- **App:** not wired up. Add the Google Mobile Ads SDK with a banner on the result screen, and possibly an interstitial after the result, never before it.
-- Keep ads off the play screen. Accidental taps there can get the account suspended.
-- Both need a consent message for visitors in the EEA and UK, and an update to the privacy page and Play's data safety form.
+## Ads
+The website is ready for AdSense. Ads show on the front page, on every list and below a finished result, never during a game. Until step 4 nothing from Google is loaded.
+
+1. Google reviews a whole domain, like `example.com`, and looks for `ads.txt` there. So `example.com` itself has to show this site or send people to it, `/ads.txt` included.
+2. Make an account at https://adsense.google.com and add that domain. Put the number that starts with `ca-pub-` in `ADSENSE_CLIENT` in `web/wrangler.jsonc`, then `npm run deploy`. That adds the tag Google looks for, `/ads.txt`, and the part about ads on the privacy page. Choose "Meta tag" as the way to verify, then ask for the review. It takes from a few days to a few weeks.
+3. In AdSense, under Privacy & messaging, publish the message for European visitors. Google shows it by itself. Under Ads, leave Auto ads off: those would also show up during games.
+4. Once approved, make one responsive display ad under Ads > By ad unit, put its number in `ADSENSE_SLOT` and deploy.
+
+Never tap your own ads, and don't ask others to. Google closes accounts for that.
+
+**App:** AdSense is only for websites. The app needs AdMob, which isn't wired up: the Google Mobile Ads SDK with a banner on the result screen, a consent message, and an update to Play's data safety form.

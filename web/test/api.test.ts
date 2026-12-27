@@ -60,6 +60,15 @@ describe("api", () => {
     const said = String.fromCharCode(...clean);
     expect([kind, said.includes("50.1 N"), said.includes("ANMF"), clean[20], clean[4]]).toEqual(["image/webp", false, true, 2, clean.length - 8]);
   });
+  it("tells Google whose ads these are, and everyone else what ads do", async () => {
+    const get = async (path: string) => (await exports.default.fetch(`https://x${path}`)).text();
+    expect(await get("/ads.txt")).toBe("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
+    const home = await get("/");
+    expect([home.includes('<meta name="google-adsense-account" content="ca-pub-1234567890123456" />'), home.includes('data-ad-slot="1234567890"')]).toEqual([true, true]);
+    expect((await get("/privacy")).includes("Google AdSense")).toBe(true);
+    // The first page of a game has none.
+    expect((await get("/set/women/play")).includes("data-ad-slot")).toBe(false);
+  });
   it("makes sets out of someone's own photos only", async () => {
     const [{ token, user }, other] = [await person(), await person()];
     const good = await draft(token);
@@ -173,7 +182,7 @@ describe("api", () => {
     const page = (await (await get(`/_page/set/cars/play?vs=${r.id}`)).json()) as any;
     expect(page).toMatchObject({ path: `/set/cars/play?vs=${r.id}`, view: { kind: "set", play: true, vs: { id: r.id, userId: user.id } } });
     for (const path of ["/", "/create", "/me", "/privacy", "/terms", "/set/women", "/set/dogs/play", `/r/${r.id}`, "/t/BCDFG"]) expect((await get(path)).status, path).toBe(200);
-    for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope", "/ads.txt"]) expect((await get(path)).status, path).toBe(404);
+    for (const path of ["/nope", "/set/nope", "/set/women/nope", "/r/nope", "/r/nope/card", "/i/nope"]) expect((await get(path)).status, path).toBe(404);
     expect((await get("/l/old")).headers.get("location")).toBe("/");
     const plain = (host: string) => exports.default.fetch(`http://${host}/create?a=1`, { redirect: "manual" });
     expect((await plain("tierdrop.test")).headers.get("location")).toBe("https://tierdrop.test/create?a=1");

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import type { Page, View } from "@/lib/page";
 import { Link, type Router, SiteContext, useRouter } from "@/lib/router";
 import { Create } from "./Create";
@@ -35,12 +34,6 @@ function Show({ view: v }: { view: View }) {
 
 /** The whole site. The Worker renders it once for a quick start, then the browser takes over. */
 export function App({ page, router, visit = 0 }: { page: Page; router: Router; visit?: number }) {
-  const ads = page.site.ads?.client;
-  useEffect(() => {
-    if (!ads) return;
-    const s = Object.assign(document.createElement("script"), { async: true, src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads}`, crossOrigin: "anonymous" });
-    document.head.appendChild(s);
-  }, [ads]);
   return (
     <SiteContext value={{ router, site: page.site }}>
       <nav className="top"><Link href="/"><img src="/icon.svg" alt="" width={24} height={28} />tierdrop</Link><span><Link className="make" href="/create">+ Create</Link><Link href="/me">You</Link></span></nav>
