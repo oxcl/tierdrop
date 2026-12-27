@@ -11,6 +11,7 @@ import { Oops, getDaily, getList, getResult, listLists } from "./store.ts";
 import { Hono, type Context } from "hono";
 
 export { Limiter, Room } from "./room.ts";
+export { Tug } from "./tug.ts";
 
 type Ctx = Context<{ Bindings: Env }>;
 /** A page plus what search engines and chat apps should know about it. */
@@ -58,7 +59,7 @@ const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams) => Promise<Fo
     }
   }],
   [/^\/create$/, async () => ({ view: { kind: "create" }, title: "Make a list" })],
-  [/^\/games$/, async () => ({ view: { kind: "games" }, title: "Games on trial", noindex: true })],
+  [/^\/games$/, async (_, __, query) => ({ view: { kind: "games" }, noindex: true, ...(query.has("tug") ? { title: "Tug of war", description: "Grab the rope. Whoever taps faster wins." } : { title: "Games on trial" }) })],
   [/^\/me$/, async () => ({ view: { kind: "me" }, title: "You", noindex: true })],
   [/^\/privacy$/, async () => ({ view: { kind: "privacy" }, title: "Privacy" })],
   [/^\/terms$/, async () => ({ view: { kind: "terms" }, title: "Terms" })],
@@ -113,6 +114,15 @@ site.get("/g/:id/card", async (c) => picture(await getGroup(c.req.param("id")), 
 /** The invite as a QR code. Drawn without looking the party up, since the code is all it says. */
 site.get("/p/:code{[A-Z]{4}}/qr", (c) =>
   new Response(qr(`${new URL(c.req.url).origin}/p/${c.req.param("code")}`), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } }));
+
+/** The live line of a tug of war, and the QR code that gets people onto it. */
+site.get("/tug/:code{[A-Z]{5}}", async (c) => {
+  if (c.req.header("upgrade") !== "websocket") return c.text("This is for the game itself.", 426);
+  if ((await c.env.LIMITS.getByName(ipOf(c.req.raw.headers)).hits("tug", 600_000, true)) >= 150) return c.text("Too many tries. Give it ten minutes.", 429);
+  return c.env.TUGS.getByName(c.req.param("code")).fetch(c.req.raw);
+});
+site.get("/tug/:code{[A-Z]{5}}/qr", (c) =>
+  new Response(qr(`${new URL(c.req.url).origin}/games?tug=${c.req.param("code")}`), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } }));
 
 /** Lets Android verify that share links may open straight in the app. */
 site.get("/.well-known/assetlinks.json", (c) => {

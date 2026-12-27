@@ -1,12 +1,14 @@
-import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nameFrom } from "@/lib/names";
 import sets from "@/lib/photos.json";
 import { buzz, play, wake } from "@/lib/sound";
+import type { Rope } from "../worker/tug.ts";
 import "./arcade.css";
 
 /** Games on trial. The page isn't linked from anywhere, and nothing played here is saved. */
-/** tiny: a blurred preview that comes with the page, for the moment before the photo is there. */
-type Pic = { name: string; src: string; at?: string; tiny?: string };
+/** wide: shown whole, with black around it, because cropping it hides what it is.
+ * tiny: a blurred preview that comes with the page, for the moment before the photo is there. */
+type Pic = { name: string; src: string; at?: string; tiny?: string; wide?: boolean };
 type Game = { id: string; name: string; line: string; min: number; Play: (p: { pics: Pic[]; end: (e: ReactNode) => void }) => ReactNode };
 
 /** Photos that are loaded and unpacked, held on to so the browser keeps them ready to paint. */
@@ -23,8 +25,10 @@ function warm(pics: Pic[]) {
 /** A phone's own photos are huge and slow to paint, so the games use smaller copies. */
 async function shrink(file: File): Promise<Pic> {
   let blob: Blob = file;
+  let wide = false;
   try {
     const full = await createImageBitmap(file, { imageOrientation: "from-image" });
+    wide = full.width / full.height > 1.1;
     const z = Math.min(1, 1200 / Math.max(full.width, full.height));
     const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(full.width * z), height: Math.round(full.height * z) });
     canvas.getContext("2d")!.drawImage(full, 0, 0, canvas.width, canvas.height);
@@ -32,7 +36,7 @@ async function shrink(file: File): Promise<Pic> {
     // JPEG has no see-through parts, so other kinds of files stay as they are.
     if (z < 1 && file.type === "image/jpeg") blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), "image/jpeg", 0.85));
   } catch {}
-  return { name: nameFrom(file.name), src: URL.createObjectURL(blob), at: "50% 25%" };
+  return { name: nameFrom(file.name), src: URL.createObjectURL(blob), at: wide ? undefined : "50% 25%", wide };
 }
 
 const shuffle = <T,>(list: T[]) => {
@@ -41,7 +45,7 @@ const shuffle = <T,>(list: T[]) => {
   return a;
 };
 const Photo = ({ pic, className = "", children }: { pic: Pic; className?: string; children?: ReactNode }) => (
-  <span className={`ph ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" />{pic.name && <b>{pic.name}</b>}{children}</span>
+  <span className={`ph ${pic.wide ? "wide" : ""} ${className}`} style={pic.tiny ? { backgroundImage: `url(${pic.tiny})`, backgroundPosition: pic.at } : undefined}><img src={pic.src} alt={pic.name} style={{ objectPosition: pic.at }} draggable={false} decoding="sync" />{pic.name && <b>{pic.name}</b>}{children}</span>
 );
 const Winner = ({ pic, title, children }: { pic: Pic; title: string; children?: ReactNode }) => (
   <div className="a-win"><Photo pic={{ ...pic, name: "" }} /><div><small>{title}</small><h1>{pic.name}</h1>{children}</div></div>
@@ -120,11 +124,10 @@ function King({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
 // --- arranging ----------------------------------------------------------------------------------
 
 /** Lets anything marked data-pic be dragged onto anything marked data-slot. A plain tap stays a tap. */
-function useDrag(onDrop: (pic: number, slot: number) => void) {
+function useDrag(onDrop: (pic: number, slot: number, onto: number | null, from: DOMRect) => void) {
   const [ghost, setGhost] = useState<{ pic: number; x: number; y: number } | null>(null);
   const start = useRef<{ pic: number; x: number; y: number; on: boolean } | null>(null);
   const moved = useRef(false);
-  const at = (e: Touch) => Number((document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slot]") as HTMLElement | null)?.dataset.slot ?? -1);
   return {
     ghost, moved,
     bind: {
@@ -139,19 +142,50 @@ function useDrag(onDrop: (pic: number, slot: number) => void) {
         if (!s.on) { s.on = moved.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
         setGhost({ pic: s.pic, x: e.clientX, y: e.clientY });
       },
-      onPointerUp: (e: Touch) => { const s = start.current; start.current = null; setGhost(null); if (s?.on) { const slot = at(e); if (slot >= 0) onDrop(s.pic, slot); } },
+      onPointerUp: (e: Touch) => { const s = start.current; start.current = null; setGhost(null); if (!s?.on) return;
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const slot = (under?.closest("[data-slot]") as HTMLElement | null)?.dataset.slot;
+        const onto = (under?.closest("[data-pic]") as HTMLElement | null)?.dataset.pic;
+        if (slot) onDrop(s.pic, Number(slot), onto ? Number(onto) : null, new DOMRect(e.clientX - 60, e.clientY - 90, 120, 150));
+      },
       onPointerCancel: () => { start.current = null; setGhost(null); },
     },
   };
 }
 
-type Slot = { label: string; color: string };
-/** Slots to fill, in any order and as often as you like, until it's locked in. */
-function Board({ pics, slots, one, title, onLock }: { pics: Pic[]; slots: Slot[]; one?: boolean; title: string; onLock: (order: number[]) => void }) {
-  const [put, setPut] = useState<(number | null)[]>(() => slots.map(() => null));
+/** Photos in slots slide from where they last were to where they are now, instead of jumping. */
+function useSlide(state: unknown) {
+  const box = useRef<HTMLDivElement>(null);
+  const old = useRef(new Map<number, DOMRect>());
+  useLayoutEffect(() => {
+    const now = new Map<number, DOMRect>();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Whatever is only on show comes first, so that a photo's own slot wins.
+    for (const el of box.current!.querySelectorAll<HTMLElement>(".a-hero[data-pic]")) now.set(Number(el.dataset.pic), el.getBoundingClientRect());
+    for (const el of box.current!.querySelectorAll<HTMLElement>("[data-slot][data-pic], [data-slot] [data-pic]")) {
+      const id = Number(el.dataset.pic);
+      const photo = el.querySelector<HTMLElement>(".ph")!;
+      const [a, b] = [old.current.get(id), el.getBoundingClientRect()];
+      now.set(id, b);
+      if (!a || calm || (Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2)) continue;
+      photo.animate([
+        { transformOrigin: "0 0", transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.width / b.width}, ${a.height / b.height})`, zIndex: 4 },
+        { transformOrigin: "0 0", transform: "none", zIndex: 4 },
+      ], { duration: 340, easing: "cubic-bezier(.22, 1, .36, 1)" });
+    }
+    old.current = now;
+  }, [state]);
+  return { box, from: (pic: number, rect: DOMRect) => old.current.set(pic, rect) };
+}
+
+/** One by one into numbered places, moved around as often as you like, until it's locked in. */
+function Rank({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
+  const ten = pics.slice(0, 10);
+  const [put, setPut] = useState<(number | null)[]>(() => ten.map(() => null));
   const [picked, setPicked] = useState<number | null>(null);
-  const hand = pics.map((_, k) => k).filter((k) => !put.includes(k));
+  const hand = ten.map((_, k) => k).filter((k) => !put.includes(k));
   const held = picked ?? hand[0] ?? null;
+  const { box, from } = useSlide(put);
   const place = (pic: number, slot: number) => {
     const next = put.map((p) => (p === pic ? null : p));
     if (next[slot] !== null) {
@@ -165,44 +199,78 @@ function Board({ pics, slots, one, title, onLock }: { pics: Pic[]; slots: Slot[]
     play("drop"); buzz();
     setPut(next); setPicked(null);
   };
-  const { ghost, moved, bind } = useDrag(place);
-  const show = one ? (held ?? put[0]) : null;
+  const { ghost, moved, bind } = useDrag((pic, slot, _, rect) => { from(pic, rect); place(pic, slot); });
+  const show = held ?? put[0]!;
   const done = !hand.length;
   return (
-    <div className={`a-board ${one ? "a-one" : "a-rows"}`} {...bind}>
-      <h2>{done ? (one ? "Happy with it? Move anything around." : "Sure? You can still swap.") : title}</h2>
-      {show !== null && <div className="a-hero" data-pic={show}><Photo key={show} pic={pics[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>}
-      <div className="a-slots">
-        {slots.map((s, k) => {
+    <div className="a-board" ref={box} {...bind}>
+      <h2>{done ? "Happy with it? Move anything around." : "Where does this one go?"}</h2>
+      <div className="a-hero" data-pic={show}><Photo key={show} pic={ten[show]} />{hand.length > 1 && <em>{hand.length - 1} more to come</em>}</div>
+      <div className="a-places">
+        {ten.map((_, k) => {
           const p = put[k];
           return (
-            <button key={k} data-slot={k} data-pic={p ?? undefined} className={p !== null && p === picked ? "held" : ""} aria-label={`${s.label}${p === null ? "" : `: ${pics[p].name}`}`} onClick={() => {
+            <button key={k} data-slot={k} data-pic={p ?? undefined} className={p !== null && p === picked ? "held" : ""} aria-label={`${k + 1}${p === null ? "" : `: ${ten[p].name}`}`} onClick={() => {
               if (moved.current) return;
               if (picked !== null) return picked === p ? setPicked(null) : place(picked, k);
               if (held !== null) return place(held, k);
               if (p !== null) { play("tap"); setPicked(p); }
             }}>
-              <i style={{ background: s.color }}>{s.label}</i>{p !== null && <Photo pic={pics[p]} />}
+              <i className={k ? "" : "first"}>{k + 1}</i>{p !== null && <Photo pic={ten[p]} />}
             </button>
           );
         })}
       </div>
-      {!one && !done && <div className="a-hand">{hand.map((k) => <button key={k} data-pic={k} className={k === held ? "held" : ""} onClick={() => { if (!moved.current) { play("tap"); setPicked(k); } }}><Photo pic={pics[k]} /></button>)}</div>}
-      {done && <button className="a-btn" onClick={() => { play("win"); onLock(put as number[]); }}>Lock it in</button>}
-      {ghost && <div className="a-ghost" style={{ left: ghost.x, top: ghost.y }}><Photo pic={pics[ghost.pic]} /></div>}
+      <button className="a-btn" disabled={!done} onClick={() => { play("win"); const o = put as number[]; end(<Winner pic={ten[o[0]]} title="Your number one"><Strip rows={o.slice(1).map((p, k) => ({ pic: ten[p], label: k + 2 }))} /></Winner>); }}>{done ? "Lock it in" : `${ten.length - hand.length} of ${ten.length}`}</button>
+      {ghost && <div className="a-ghost" style={{ left: ghost.x, top: ghost.y }}><Photo pic={ten[ghost.pic]} /></div>}
     </div>
   );
 }
 
-const TIERS: Slot[] = [["S", "#ff5a5f"], ["A", "#ff9a3d"], ["B", "#ffc53d"], ["C", "#2bcb92"], ["D", "#4a9bff"]].map(([label, color]) => ({ label, color }));
+const TIERS = [["S", "#ff5a5f"], ["A", "#ff9a3d"], ["B", "#ffc53d"], ["C", "#2bcb92"], ["D", "#4a9bff"]];
+const TRAY = TIERS.length;
+/** A real tier list, only short. Any number of people fit in a tier. */
 function Mini({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
-  const five = pics.slice(0, 5);
-  return <Board pics={five} slots={TIERS} title="Five tiers, one spot each" onLock={(o) => end(<div className="a-sum"><h1>Fight me</h1><Strip rows={o.map((p, k) => ({ pic: five[p], ...TIERS[k] }))} /></div>)} />;
-}
-function Rank({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
-  const ten = pics.slice(0, 10);
-  const slots = ten.map((_, k) => ({ label: `${k + 1}`, color: k ? "#000a" : "#ffc53d" }));
-  return <Board one pics={ten} slots={slots} title="Where does this one go?" onLock={(o) => end(<Winner pic={ten[o[0]]} title="Your number one"><Strip rows={o.slice(1).map((p, k) => ({ pic: ten[p], label: k + 2 }))} /></Winner>)} />;
+  const some = pics.slice(0, 8);
+  const [put, setPut] = useState<number[][]>(() => TIERS.map(() => []));
+  const [picked, setPicked] = useState<number | null>(null);
+  const hand = some.map((_, k) => k).filter((k) => !put.some((t) => t.includes(k)));
+  const held = picked ?? hand[0] ?? null;
+  const { box, from } = useSlide(put);
+  /** Goes in front of `onto`, or at the end. The tray takes people back. */
+  const place = (pic: number, tier: number, onto: number | null = null) => {
+    if (onto === pic) return setPicked(null);
+    const next = put.map((t) => t.filter((x) => x !== pic));
+    if (tier < TRAY) { const at = onto === null ? -1 : next[tier].indexOf(onto); next[tier].splice(at < 0 ? next[tier].length : at, 0, pic); }
+    play(tier < TRAY ? "drop" : "tap", 1.15 - tier * 0.07); buzz();
+    setPut(next); setPicked(null);
+  };
+  const { ghost, moved, bind } = useDrag((pic, tier, onto, rect) => { from(pic, rect); place(pic, tier, onto); });
+  const card = (k: number) => (
+    <button key={k} data-pic={k} className={`a-card ${k === held ? "held" : ""}`} onClick={(e) => {
+      if (moved.current) return e.stopPropagation();
+      // With somebody picked up, a tap anywhere in a tier puts them there.
+      if (picked !== null && picked !== k && !hand.includes(k)) return;
+      e.stopPropagation(); play("tap"); setPicked(picked === k ? null : k);
+    }}><Photo pic={some[k]} /></button>
+  );
+  return (
+    <div className="a-board" ref={box} {...bind}>
+      <h2>{!hand.length ? "Drag anyone to change your mind" : held !== null && some[held].name ? <>Where does <b>{some[held].name}</b> go?</> : "Tap a tier"}</h2>
+      <div className="a-tiers">
+        {TIERS.map(([name, color], t) => (
+          <div key={name} data-slot={t} onClick={() => { if (!moved.current && held !== null) place(held, t); }}>
+            <button className="a-tier" style={{ background: color }} aria-label={`Put in ${name}`}>{name}</button>{put[t].map(card)}
+          </div>
+        ))}
+      </div>
+      <div className="a-tray" data-slot={TRAY}>
+        {hand.length ? some.map((_, k) => (hand.includes(k) ? card(k) : <span key={k} />))
+          : <button className="a-btn" onClick={() => { play("win"); end(<div className="a-sum"><h1>Fight me</h1><div className="a-tiers">{TIERS.map(([name, color], t) => <div key={name}><b className="a-tier" style={{ background: color }}>{name}</b>{put[t].map((k) => <span key={k} className="a-card"><Photo pic={some[k]} /></span>)}</div>)}</div></div>); }}>Lock it in</button>}
+      </div>
+      {ghost && <div className="a-ghost" style={{ left: ghost.x, top: ghost.y }}><Photo pic={some[ghost.pic]} /></div>}
+    </div>
+  );
 }
 
 const FATE = [{ label: "Fuck", color: "#ff3d7f" }, { label: "Marry", color: "#ffc53d" }, { label: "Kill", color: "#5b6078" }];
@@ -308,34 +376,90 @@ function Last({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
   );
 }
 
-/** Two people, one phone, both ends of it. Every tap pulls. */
-function Tug({ pics, end }: { pics: Pic[]; end: (e: ReactNode) => void }) {
-  const [n, setN] = useState(0);
-  const [pull, setPull] = useState(0);
-  const [count, setCount] = useState(3);
-  const [score, setScore] = useState([0, 0]);
-  const pair = [pics[n * 2], pics[n * 2 + 1]];
-  const won = pull >= 100 ? 0 : pull <= -100 ? 1 : null;
-  useEffect(() => { if (count <= 0) return; play("tick"); const t = setTimeout(() => setCount(count - 1), 800); return () => clearTimeout(t); }, [count, n]);
+const SMALL = "BCDFGHJKLMNPQRSTVWXZ";
+/** Two sides, any number of phones. Yours is always the bottom half. Who's winning is decided in worker/tug.ts. */
+function Tug({ set, leave }: { set: number; leave: () => void }) {
+  const [code] = useState(() => new URLSearchParams(location.search).get("tug")?.match(/^[A-Z]{5}$/)?.[0] ?? Array.from(crypto.getRandomValues(new Uint8Array(5)), (x) => SMALL[x % SMALL.length]).join(""));
+  const [rope, setRope] = useState<Rope | null>(null);
+  const [line, setLine] = useState<"open" | "lost" | "idle">("open");
+  const [, redraw] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const ws = useRef<WebSocket | null>(null);
+  const taps = useRef({ made: 0, sent: 0 });
+  const url = () => `${location.origin}/games?tug=${code}`;
+  const topic = useRef(set);
   useEffect(() => {
-    if (won === null) return;
-    play("hot"); buzz([30, 40, 60]);
-    const s = score.map((x, k) => x + (k === won ? 1 : 0));
-    setScore(s);
-    const t = setTimeout(() => {
-      if (Math.max(...s) === 2) { play("win"); return end(<Winner pic={pair[won]} title={`${won === 0 ? "Top" : "Bottom"} player wins ${Math.max(...s)}–${Math.min(...s)}`} />); }
-      setN(n + 1); setPull(0); setCount(3);
-    }, 1600);
-    return () => clearTimeout(t);
-  }, [won]);
+    // In the address, so a reload or a copied link leads back here.
+    history.replaceState(history.state, "", `/games?tug=${code}`);
+    return () => history.replaceState(history.state, "", "/games");
+  }, []);
+  useEffect(() => {
+    if (line === "idle") return;
+    let again: ReturnType<typeof setTimeout>;
+    let over = false;
+    const connect = () => {
+      const s = new WebSocket(`${location.origin.replace("http", "ws")}/tug/${code}?set=${topic.current}`);
+      ws.current = s;
+      taps.current = { made: 0, sent: 0 };
+      s.onmessage = (e) => { const r = JSON.parse(e.data) as Rope; topic.current = r.set; setRope(r); setLine("open"); };
+      s.onclose = (e) => { if (over) return; if (e.code === 4000) return setLine("idle"); setLine("lost"); again = setTimeout(connect, 1200); };
+    };
+    connect();
+    const beat = setInterval(() => {
+      const t = taps.current;
+      if (t.made > t.sent && ws.current?.readyState === 1) { ws.current.send(JSON.stringify({ tap: t.made - t.sent })); t.sent = t.made; }
+    }, 50);
+    return () => { over = true; clearTimeout(again); clearInterval(beat); ws.current?.close(); };
+  }, [line === "idle"]);
+  const phase = rope?.phase;
+  useEffect(() => { if (rope) warm(sets[rope.set].pics); }, [rope?.set]);
+  useEffect(() => { if (phase === "count") play("tick"); }, [phase, rope?.count]);
+  useEffect(() => {
+    if (!rope) return;
+    const mine = rope.score[rope.you] > rope.score[1 - rope.you];
+    if (phase === "won") { play(rope.pull > 0 === (rope.you === 0) ? "hot" : "drop"); buzz([30, 40, 60]); }
+    if (phase === "over" && mine) play("win");
+  }, [phase]);
+
+  if (line === "idle") return <div className="a-sum"><h1>Still there?</h1><p>The rope got tired of waiting.</p><button className="a-btn" onClick={() => setLine("open")}>Grab it again</button></div>;
+  if (!rope) return <div className="a-sum"><h1>{line === "lost" ? "No connection" : "Getting the rope…"}</h1></div>;
+  const go = () => { wake(); play("swoosh"); ws.current?.send(JSON.stringify({ go: 1 })); };
+  const here = rope.crowd[0] + rope.crowd[1];
+  const pics = sets[rope.set].pics as Pic[];
+  const [us, them] = [rope.you, 1 - rope.you];
+  if (phase === "lobby") return (
+    <div className="a-sum a-rope">
+      <h1>Tug of war</h1>
+      <p>Everyone on their own phone. Scan this or open the link.</p>
+      <img src={`/tug/${code}/qr`} alt="QR code that opens this game" width={210} height={210} />
+      <button className="a-btn quiet" onClick={() => {
+        if (navigator.share) return void navigator.share({ title: "Tug of war", text: "Grab the rope!", url: url() }).catch(() => {});
+        navigator.clipboard.writeText(url()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => prompt("Copy this link", url()));
+      }}>{copied ? "Link copied" : "Send the link"}</button>
+      <button className="a-btn" disabled={here < 2} onClick={go}>{here < 2 ? "Waiting for someone…" : here === 2 ? "Start, 1 on 1" : `Start, ${Math.max(...rope.crowd)} on ${Math.min(...rope.crowd)}`}</button>
+    </div>
+  );
+  if (phase === "over") {
+    const won = rope.score[us] > rope.score[them];
+    return <><Winner pic={pics[rope.pair[rope.pull > 0 ? 0 : 1]]} title={`${won ? "You won" : "You lost"} ${rope.score[us]}–${rope.score[them]}`} /><footer><button className="a-btn" onClick={go}>Rematch</button><button className="a-btn quiet" onClick={leave}>Another game</button></footer></>;
+  }
+  // Taps that are still on their way already show on this phone.
+  const extra = phase === "pull" ? (taps.current.made - rope.seen) * rope.step : 0;
+  const ours = Math.max(-100, Math.min(100, rope.pull * (us ? -1 : 1) + extra));
+  const wonIt = rope.pull > 0 === (us === 0);
   return (
-    <div className="a-tug" style={{ gridTemplateRows: `${50 + Math.max(-100, Math.min(100, pull)) * 0.42}fr ${50 - Math.max(-100, Math.min(100, pull)) * 0.42}fr` }}>
-      {pair.map((p, k) => (
-        <button key={p.src} className={k === 0 ? "far" : ""} onPointerDown={() => { if (count === 0 && won === null) { play("tap", 0.9 + k * 0.3); setPull((x) => x + (k === 0 ? 7 : -7)); } }}>
-          <Photo pic={p} />
-          <em>{count > 0 ? (n === 0 ? `Tap fast to defend ${p.name || "this one"}. ${count}` : `${score[k]}–${score[1 - k]} · ${count}`) : won === null ? "TAP TAP TAP" : won === k ? "Won!" : "Lost"}</em>
-        </button>
+    <div className={`a-tug ${phase}`} style={{ gridTemplateRows: `${50 - ours * 0.42}fr ${50 + ours * 0.42}fr` }} onPointerDown={(e) => {
+      if (phase !== "pull") return;
+      wake(); play("tap", 0.9 + ours / 250); taps.current.made++; redraw((x) => x + 1);
+      e.currentTarget.lastElementChild!.animate([{ transform: "scale(1.025)" }, { transform: "none" }], 120);
+    }}>
+      {[them, us].map((side, k) => (
+        <div key={side}>
+          <Photo pic={pics[rope.pair[side]]} />
+          <em>{line === "lost" ? (k ? "Reconnecting…" : "") : phase === "won" ? (wonIt === !!k ? "Won!" : "") : k === 0 ? `Them · ${rope.score[them]}` : phase === "pull" ? "TAP TAP TAP" : `You · ${rope.score[us]}`}</em>
+        </div>
       ))}
+      {phase === "count" && <strong key={rope.count}>{rope.count}</strong>}
     </div>
   );
 }
@@ -346,9 +470,8 @@ const GAMES: Game[] = [
   { id: "team", name: "$15 team", line: "Fifteen dollars. Three stars, or a crowd?", min: 10, Play: Team },
   { id: "last", name: "Last one standing", line: "Nine in the room. Send one home at a time.", min: 9, Play: Last },
   { id: "rank", name: "Rank them", line: "One by one. Move them as often as you like.", min: 6, Play: Rank },
-  { id: "mini", name: "Mini tier list", line: "Five tiers, only one spot in each.", min: 5, Play: Mini },
+  { id: "mini", name: "Mini tier list", line: "S to D, the classic. Only quicker.", min: 5, Play: Mini },
   { id: "king", name: "King of the hill", line: "The winner stays. How long can they last?", min: 4, Play: King },
-  { id: "tug", name: "Tug of war", line: "Two players, one phone. Tap like mad.", min: 6, Play: Tug },
 ];
 
 export function Arcade() {
@@ -365,6 +488,15 @@ export function Arcade() {
     wake();
     play("swoosh"); setResult(null); setRun({ key: run.key + 1, pics: shuffle(pics) }); setGame(g); scrollTo(0, 0);
   };
+  // Someone's invitation leads straight into the game.
+  const [tug, setTug] = useState(false);
+  useEffect(() => { if (new URLSearchParams(location.search).has("tug")) setTug(true); }, []);
+  if (tug) return (
+    <main className="arc">
+      <header><button aria-label="Leave" onClick={() => setTug(false)}>✕</button><b>Tug of war</b></header>
+      <Tug set={Math.max(0, set)} leave={() => setTug(false)} />
+    </main>
+  );
   if (game) return (
     <main className="arc" key={run.key}>
       <header><button aria-label="Leave" onClick={() => setGame(null)}>✕</button><b>{game.name}</b></header>
@@ -390,6 +522,7 @@ export function Arcade() {
       </div>
       <div className="a-games">
         {GAMES.map((g, k) => { const short = pics.length < g.min; return <button key={g.id} disabled={short} onClick={() => start(g)}>{pics.length > 0 && <Photo pic={{ ...pics[(k * 2 + 1) % pics.length], name: "" }} />}<span><b>{g.name}</b><small>{short ? `Needs ${g.min} photos` : g.line}</small></span></button>; })}
+        {set >= 0 && <button onClick={() => { wake(); play("swoosh"); setTug(true); scrollTo(0, 0); }}><Photo pic={{ ...pics[15], name: "" }} /><i>Live</i><span><b>Tug of war</b><small>Every phone's a pair of hands. Tap like mad.</small></span></button>}
       </div>
       {set >= 0 && <details><summary>Photo credits</summary><ul>{sets.flatMap((s) => s.pics).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
     </main>

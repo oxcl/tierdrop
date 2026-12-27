@@ -17,8 +17,8 @@
   "workers_dev": false,
   "d1_databases": [{ "binding": "DB", "database_name": "tierdrop", "database_id": "b1686196-b6dd-4adc-8b82-6c5f445ef638", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "tierdrop-pictures" }],
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LIMITS", "class_name": "Limiter" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LIMITS", "class_name": "Limiter" }, { "name": "TUGS", "class_name": "Tug" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] }, { "tag": "v2", "new_sqlite_classes": ["Tug"] }],
   "vars": {
     // Shown on the privacy and terms pages.
     "CONTACT_EMAIL": "",
