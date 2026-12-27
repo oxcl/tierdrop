@@ -9,6 +9,8 @@ plugins {
 
 val liveUrl = providers.gradleProperty("tierdrop.baseUrl").get().trimEnd('/')
 val debugUrl = providers.gradleProperty("tierdrop.debugBaseUrl").get().trimEnd('/')
+// The build on GitHub sets this, to compile the app once instead of once for the tests and once for the APK.
+val onlyRelease = providers.gradleProperty("tierdrop.onlyRelease").isPresent
 val signing = rootProject.file("keystore.properties").takeIf { it.exists() }
     ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
@@ -43,6 +45,7 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    if (onlyRelease) testBuildType = "release"
     buildFeatures {
         compose = true
         buildConfig = true
@@ -52,6 +55,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+// Only makes crash reports from Google Play easier to read, and those come from the bundle.
+composeCompiler { includeComposeMappingFile = !onlyRelease }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
