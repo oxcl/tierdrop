@@ -5,11 +5,11 @@ You need a Cloudflare account on the Workers Paid plan ($5 a month), because dra
 
 1. Check that the name is free: domain, Play Store and trademarks. "Tierdrop" has not been checked.
 2. In `web/`: `npm install`, then `npx wrangler login`.
-3. Once: `npx wrangler d1 create tierdrop` and put the `database_id` it prints next to `"binding": "DB"` in `wrangler.jsonc`. Then `npx wrangler r2 bucket create tierdrop-pictures`.
+3. The database and bucket in `wrangler.jsonc` belong to the live site. For a copy on another account: `npx wrangler d1 create tierdrop`, put the `database_id` it prints in `wrangler.jsonc`, then `npx wrangler r2 bucket create tierdrop-pictures`.
 4. `npm run deploy`. It builds the site, updates the tables and publishes. Use the same command for every later version.
 5. Once: `npx wrangler secret put ADMIN_TOKEN`, with a long random value.
 6. Run the seed once: `SEED_URL=https://your-site ADMIN_TOKEN=... npm run seed`. The token puts the starter lists in the daily rotation. Never run `bots` on it.
-7. Add your domain under Workers > tierdrop > Settings > Domains. Links and share pictures use whatever address the visitor is on. Do this before sharing anything: share pictures are only cached on your own domain, not on `workers.dev`.
+7. Add your domain under Workers > tierdrop > Settings > Domains. Links and share pictures use whatever address the visitor is on. Do this before sharing widely, because old links keep the old address.
 8. Put your contact address in `CONTACT_EMAIL` in `wrangler.jsonc`. It appears on the privacy and terms pages.
 
 A party costs about one small request per player per second while it lasts. Set a billing alert before promoting the site.
