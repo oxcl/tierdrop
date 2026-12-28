@@ -1,5 +1,6 @@
 import { renderToString } from "react-dom/server";
 import { App } from "../components/App.tsx";
+import { after } from "../lib/ours.ts";
 import type { Page, View } from "../lib/page.ts";
 import { app as api, ipOf, viewer } from "./api.ts";
 import { resultCard, setCard } from "./card.tsx";
@@ -25,7 +26,7 @@ const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) =>
 const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
   [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)) } })],
   // What someone made on their own device. Only their browser knows what's in it.
-  [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null }, title: "My photos", noindex: true })],
+  [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null, more: after("mine") }, title: "My photos", noindex: true })],
   [/^\/set\/(\w+)\/video$/, async (c, id) => {
     const set = id === "mine" ? null : await getSet(id, await viewer(c));
     return set || id === "mine" ? { view: { kind: "video", set }, title: "Make a video", noindex: true } : GONE;
@@ -35,7 +36,7 @@ const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: strin
     const [set, other] = await Promise.all([getSet(id, await viewer(c)), vs ? getResult(vs) : null]);
     if (!set) return GONE;
     return {
-      view: { kind: "set", set: await withNumbers(set), play: !!play, vs: other && other.set.id === set.id ? other : undefined },
+      view: { kind: "set", set: await withNumbers(set), more: after(id), play: !!play, vs: other && other.set.id === set.id ? other : undefined },
       title: set.title, description: `${set.pics.length} to pick from. Who's your number one?`, image: `/set/${id}/card`, noindex: !!play || !!set.authorId,
     };
   }],

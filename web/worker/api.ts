@@ -3,7 +3,7 @@ import { Hono, type Context } from "hono";
 import { MOST_BYTES } from "../lib/moving.ts";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { OURS, ourSet } from "../lib/types.ts";
+import { OURS, ourSet } from "../lib/ours.ts";
 import { throttle } from "./limit.ts";
 import * as store from "./store.ts";
 import { Oops } from "./store.ts";

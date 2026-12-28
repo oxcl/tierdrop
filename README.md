@@ -65,7 +65,7 @@ Pages are drawn once by the Worker, so they show up fast and link previews work.
 | Names, and what a result looks like for each one | `web/lib/games.ts` |
 | Front page: trending, popular, new, who's winning | `web/components/Home.tsx`, numbers from `feed` in `web/worker/store.ts` |
 | A mix: how many each round gets, who's dealt, who wins overall | `web/lib/mix.ts`, in the app `Mix.kt` |
-| Our sets and the games they're played with | `OURS` in `web/lib/types.ts` |
+| Our sets and the games they're played with | `web/lib/ours.ts` |
 | One set, and playing it | `web/components/Set.tsx` |
 | The last screen | `web/components/Ending.tsx`, as a picture in `web/worker/card.tsx` |
 
@@ -75,7 +75,7 @@ Only a person's first go at a set counts for the percentages, and they show up o
 
 ## Photos
 
-Our own photos are in `web/lib/photos.json`, with files in `web/public/photos`. `OURS` in `web/lib/types.ts` makes sets out of them, and one photo can be in several. They come from Wikimedia Commons and iNaturalist under free licences, and the credits on each set's page are required. `more` holds extra photos of the same one, `wide` ones are shown whole on black.
+Our own photos are in `web/lib/photos.json`, with files in `web/public/photos`. `web/lib/ours.ts` makes sets out of them, and one photo can be in several. They come from Wikimedia Commons and iNaturalist under free licences, and the credits on each set's page are required. `more` holds extra photos of the same one, `wide` ones are shown whole on black.
 
 Someone's own photos stay on their device until they ask for a link. They're made smaller there first, which also removes the location. "Jennie 1" and "Jennie 2" become one Jennie with two photos.
 

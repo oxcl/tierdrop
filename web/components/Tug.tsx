@@ -3,7 +3,7 @@ import type { Rope } from "../worker/tug.ts";
 import { api } from "@/lib/api";
 import { GOLD, burst, party } from "@/lib/fx";
 import { buzz, play, wake } from "@/lib/sound";
-import { type PhotoSet, ourSet } from "@/lib/types";
+import type { PhotoSet } from "@/lib/types";
 import { Winner } from "./Ending";
 import { Photo, warm } from "./photo";
 
@@ -42,8 +42,6 @@ export function Tug({ code, set: first, leave }: { code: string; /** What to pul
   useEffect(() => {
     if (!rope) return;
     if (set?.id === rope.set) return warm(set.pics);
-    const ours = ourSet(rope.set);
-    if (ours) return setSet(ours);
     // Tries again when the connection does.
     api<PhotoSet>(`/sets/${rope.set}`).then(setSet, () => {});
   }, [rope?.set, set, line]);

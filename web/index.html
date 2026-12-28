@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0c0c10" />
+    <script>
+      // Right after an update a page can ask for files that aren't there yet, or not any more. Loading it again gets the ones that are.
+      (() => {
+        const again = () => { try { const n = +sessionStorage.again || 0; if (n < 6) { sessionStorage.again = n + 1; setTimeout(() => location.reload(), 1500); } } catch {} };
+        addEventListener("error", (e) => { if ((e.target.src || e.target.href || "").includes("/assets/")) again(); }, true);
+        addEventListener("vite:preloadError", again);
+        addEventListener("load", () => setTimeout(() => { try { sessionStorage.removeItem("again"); } catch {} }, 10000));
+      })();
+    </script>
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple.png" />

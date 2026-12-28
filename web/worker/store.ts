@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 import { type GameId, type Outcome, type Shared, counted, everyone, fits, gameOf } from "../lib/games.ts";
 import { LONGEST, moves } from "../lib/moving.ts";
 import { MOST_ROUNDS, type Round, best, cleanMix } from "../lib/mix.ts";
-import { OURS, type PhotoSet, type Pic, type SetCard, ourSet, toCard } from "../lib/types.ts";
+import { OURS, ourSet } from "../lib/ours.ts";
+import { type PhotoSet, type Pic, type SetCard, toCard } from "../lib/types.ts";
 import { batch, q } from "./db.ts";
 
 export class Oops extends Error {

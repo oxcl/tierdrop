@@ -8,7 +8,7 @@ import type { View } from "@/lib/page";
 import { Link, useRouter, useSite } from "@/lib/router";
 import { between } from "@/lib/ads";
 import { buzz, play, wake } from "@/lib/sound";
-import { OURS, type PhotoSet, type Pic, ourSet, toCard } from "@/lib/types";
+import type { Credit, PhotoSet, Pic, SetCard } from "@/lib/types";
 import { Ad } from "./Ad";
 import { Card, times } from "./Card";
 import { Finale, Share } from "./Ending";
@@ -18,7 +18,7 @@ import { Safety } from "./Safety";
 import { newCode } from "./Tug";
 
 /** One set. What it's played with is up to whoever made it, so all there is to do here is play. */
-export function SetPage({ set: given, play: now, vs }: Extract<View, { kind: "set" }>) {
+export function SetPage({ set: given, more, play: now, vs }: Extract<View, { kind: "set" }>) {
   const router = useRouter();
   const [set, setSet] = useState(given);
   useEffect(() => {
@@ -26,10 +26,10 @@ export function SetPage({ set: given, play: now, vs }: Extract<View, { kind: "se
     // A reload forgets what was made here.
     if (local.set) setSet(local.set); else router.replace("/create");
   }, []);
-  return set ? <Open set={set} now={now} vs={vs} /> : <main className="arc-menu" />;
+  return set ? <Open set={set} more={more} now={now} vs={vs} /> : <main className="arc-menu" />;
 }
 
-function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
+function Open({ set, more, now, vs }: { set: PhotoSet; more: SetCard[]; now?: boolean; vs?: Shared }) {
   /** Counts up for every time it's played. 0 is this page. */
   const [game, setGame] = useState(now ? 1 : 0);
   const [note, setNote] = useState("");
@@ -52,6 +52,8 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
     await navigator.clipboard.writeText(url).then(() => setNote("Link copied"), () => prompt("Copy this link", url));
   };
   const n = set.mix.length;
+  // Ours know who took them.
+  const credits = set.pics.flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...(x as Partial<Credit>), src: x.src, name: p.name }))).filter((x) => x.by);
   const facts = [set.author && `by ${set.author === "Guest" ? "someone" : set.author}`, mine ? "Only on this device" : `${set.pics.length} in it`, set.plays > 0 && times(set.plays)];
   return (
     <main className="arc-menu s-page">
@@ -64,7 +66,7 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
       <div className="row">
         {!mine && <button className="a-btn quiet" onClick={() => { wake(); play("swoosh"); router.push(`/t/${newCode()}?set=${set.id}`); }}>Play live</button>}
         {mine ? <Link className="a-btn quiet" href="/create">Edit or get a link</Link> : <button className="a-btn quiet" onClick={() => void share()}>Share</button>}
-        <Link className="a-btn quiet" href={`/set/${set.id}/video`}>Make a video</Link>
+        <Link className="a-btn quiet" href={`/set/${set.id}/video`}>Video</Link>
       </div>
       <p className="hint" role="status">{note}</p>
       <ol className="s-games">{set.mix.map((id) => <li key={id}><b>{gameOf(id)!.name}</b><small>{gameOf(id)!.line}</small></li>)}</ol>
@@ -75,9 +77,9 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
       </div>
       <Ad />
       <h2>More to play</h2>
-      <div className="h-row d-more">{OURS.filter((s) => s.id !== set.id).slice(0, 8).map((s) => <Card key={s.id} set={toCard(ourSet(s.id)!, 0)} turn={1} />)}</div>
+      <div className="h-row d-more">{more.map((s) => <Card key={s.id} set={s} turn={1} />)}</div>
       {set.authorId && <Safety key={set.id} setId={set.id} authorId={set.authorId} author={set.author!} />}
-      {ourSet(set.id) && <details><summary>Photo credits</summary><ul>{OURS.find((s) => s.id === set.id)!.pics.flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...x, name: p.name }))).map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
+      {credits.length > 0 && <details><summary>Photo credits</summary><ul>{credits.map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>}
     </main>
   );
 }
