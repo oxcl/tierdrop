@@ -2,6 +2,9 @@ import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAMES, alike, askFrom, fits } from "../lib/games";
 import { type Round, best, cleanMix, nextDeal, sizeOf, surprise, together } from "../lib/mix";
+import { slugOf } from "../lib/names";
+import { OURS } from "../lib/ours";
+import { WHO, rivals } from "../lib/people";
 import site from "../worker/index";
 import { call, person, setUp } from "./call";
 
@@ -75,6 +78,36 @@ describe("api", () => {
     expect(await get("https://old.example/set/cars?a=1")).toEqual([301, "https://new.example/set/cars?a=1"]);
     expect((await get("https://old.example/api/sets"))[0]).not.toBe(301);
     expect((await get("https://new.example/set/cars"))[0]).toBe(200);
+  });
+  it("counts one vote each in one against one, and lets people change their mind", async () => {
+    const [x, y, z] = [await person(), await person(), await person()];
+    const vote = async (p: { token: string }, pick: string, a = "zendaya", b = "margot-robbie") => (await call("POST", "/duels", p.token, { a, b, pick })).body;
+    expect(await vote(x, "zendaya")).toEqual({ a: 0, b: 1, mine: 1 });
+    expect(await vote(x, "zendaya")).toEqual({ a: 0, b: 1, mine: 1 });
+    // The same pair, asked the other way around.
+    expect(await vote(y, "margot-robbie", "margot-robbie", "zendaya")).toEqual({ a: 1, b: 1, mine: 0 });
+    expect(await vote(x, "margot-robbie")).toEqual({ a: 2, b: 0, mine: 0 });
+    await vote(z, "zendaya");
+    expect((await call("POST", "/duels", x.token, { a: "zendaya", b: "pizza", pick: "pizza" })).status).toBe(400);
+    expect((await call("POST", "/duels", x.token, { a: "zendaya", b: "margot-robbie", pick: "rihanna" })).status).toBe(400);
+    const page = async (path: string) => (await exports.default.fetch(`https://x/_page${path}`)).json() as Promise<any>;
+    const duel = await page("/vs/zendaya-vs-margot-robbie");
+    expect([duel.path, duel.view.votes, duel.view.facts[0]]).toEqual(["/vs/margot-robbie-vs-zendaya", { a: 2, b: 1, mine: null }, { label: "Wins one on one", pct: [67, 33] }]);
+    const who = (await page("/who/zendaya")).view;
+    expect([who.votes, who.duels[0].face.name, who.duels[0].won]).toEqual([3, "Margot Robbie", 33]);
+    // Too few votes for search engines.
+    const [html, map] = await Promise.all(["/vs/margot-robbie-vs-zendaya", "/sitemap.xml"].map(async (p) => (await exports.default.fetch(`https://x${p}`)).text()));
+    expect([html.includes('content="noindex"'), map.includes("/vs/"), map.includes("/set/women")]).toEqual([true, false, true]);
+    await env.DB.prepare("update duels set n = 30").run();
+    const [html2, map2] = await Promise.all(["/vs/margot-robbie-vs-zendaya", "/sitemap.xml"].map(async (p) => (await exports.default.fetch(`https://x${p}`)).text()));
+    expect([html2.includes('content="noindex"'), html2.includes('rel="canonical" href="https://x/vs/margot-robbie-vs-zendaya"'), map2.includes("/vs/margot-robbie-vs-zendaya"), map2.includes("/who/zendaya")]).toEqual([false, true, true, true]);
+    expect((await exports.default.fetch("https://x/vs/zendaya-vs-pizza")).status).toBe(404);
+  });
+  it("has a page of its own for everyone, and enough to face", () => {
+    const names = new Set(OURS.flatMap((s) => s.pics.map((p) => p.name)));
+    expect(WHO.size).toBe(names.size);
+    for (const n of names) expect(WHO.get(slugOf(n))?.name).toBe(n);
+    for (const w of WHO.values()) { expect(w.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/); expect(w.slug).not.toContain("-vs-"); expect(rivals(w).length).toBeGreaterThan(8); expect(rivals(w)).not.toContain(w); }
   });
   it("makes sets out of someone's own photos only", async () => {
     const [{ token, user }, other] = [await person(), await person()];

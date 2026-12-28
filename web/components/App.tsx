@@ -2,6 +2,7 @@ import type { Page, View } from "@/lib/page";
 import { Link, type Router, SiteContext, useRouter } from "@/lib/router";
 import { Bar } from "./Bar";
 import { Create } from "./Create";
+import { DuelPage, PersonPage } from "./Duel";
 import { Home } from "./Home";
 import { Privacy, Terms } from "./legal";
 import { Me } from "./Me";
@@ -23,6 +24,8 @@ function Rope({ code }: { code: string }) {
 function Show({ view: v }: { view: View }) {
   switch (v.kind) {
     case "home": return <Home {...v} />;
+    case "duel": return <DuelPage {...v} />;
+    case "person": return <PersonPage {...v} />;
     case "set": return <SetPage {...v} />;
     case "video": return <VideoPage {...v} />;
     case "result": return <ResultPage result={v.result} />;

@@ -8,6 +8,8 @@
 
 **Room for a face.** Streamers sit on top of the picture, so games keep a margin, and the camera button in a game frees the right, the left or, on a phone, the bottom. Posts can leave the bottom free too. Sizes inside a game are in `cqw` and `cqh`, so they follow whatever room is left.
 
+**One or the other.** `/vs/a-vs-b` and `/who/name` exist for everyone in our own sets. The winner of a vote stays and meets the next one. Search engines see a page once 20 people voted on it, so it has something to say.
+
 **The logo is always there.** At the top of every game, post and share picture, with zuzupick.com below. The address people read is `HOME` in `web/lib/site.ts`. Links use wherever the site runs.
 
 **Everything moves.** Nothing just appears or vanishes. Things that change place slide there. Movement is quick, 0.3 to 0.6 seconds, and never makes a fast player wait.

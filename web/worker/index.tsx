@@ -1,10 +1,13 @@
 import { renderToString } from "react-dom/server";
 import { App } from "../components/App.tsx";
-import { after } from "../lib/ours.ts";
+import { after, ourSet, OURS } from "../lib/ours.ts";
+import { WHO, ofTheDay } from "../lib/people.ts";
+import { toCard } from "../lib/types.ts";
 import type { Page, View } from "../lib/page.ts";
 import { app as api, ipOf, viewer } from "./api.ts";
-import { resultCard, setCard } from "./card.tsx";
+import { duelCard, personCard, resultCard, setCard } from "./card.tsx";
 import { cache } from "./db.ts";
+import { ENOUGH, duel, found as worthFinding, pair, person } from "./duels.ts";
 import { qr } from "./qr.ts";
 import { throttle } from "./limit.ts";
 import { Oops, feed, getResult, getSet, withNumbers } from "./store.ts";
@@ -24,7 +27,29 @@ const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) =>
   `${r.name === "Guest" ? "Someone" : r.name}'s number one: ${r.set.pics[r.best].name || r.set.title}`;
 
 const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
-  [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)) } })],
+  [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)), duels: ofTheDay(Math.floor(Date.now() / 86_400_000)) } })],
+  [/^\/vs\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/, async (c, x, _, y) => {
+    const both = pair(x, y);
+    if (!both) return GONE;
+    const d = await duel(both, await viewer(c));
+    const [a, b] = both;
+    const all = d.votes.a + d.votes.b;
+    const [ahead, share] = d.votes.a >= d.votes.b ? [a, d.votes.a] : [b, d.votes.b];
+    const path = `/vs/${a.slug}-vs-${b.slug}`;
+    return {
+      view: { kind: "duel", ...d, sets: d.sets.map((s) => toCard(ourSet(s.id)!, 0)) }, path, title: `${a.name} vs ${b.name}`, image: `${path}/card`, noindex: all < ENOUGH,
+      description: all < ENOUGH ? `${a.name} or ${b.name}? Vote and see who wins.` : `${ahead.name} is ahead with ${Math.round((100 * share) / all)}% of ${all} votes. Who's yours?`,
+    };
+  }],
+  [/^\/who\/([a-z0-9-]+)$/, async (_, slug) => {
+    const who = WHO.get(slug);
+    if (!who) return GONE;
+    const p = await person(who);
+    return {
+      view: { kind: "person", ...p, sets: p.sets.map((id) => toCard(ourSet(id)!, 0)) }, title: who.name, image: `/who/${slug}/card`, noindex: p.votes < ENOUGH,
+      description: [`${who.name} against everyone else.`, ...p.facts.slice(0, 3).map((f) => `${f.label}: ${f.pct}%.`)].join(" "),
+    };
+  }],
   // What someone made on their own device. Only their browser knows what's in it.
   [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null, more: after("mine") }, title: "My photos", noindex: true })],
   [/^\/set\/(\w+)\/video$/, async (c, id) => {
@@ -76,6 +101,8 @@ function head({ page, found }: { page: Page; found: Found }) {
     `<title>${escape(page.title)}</title>`, meta("description", found.description ?? DESCRIPTION, "name"), found.noindex ? meta("robots", "noindex", "name") : "",
     // How Google sees that this site belongs to that AdSense account.
     meta("google-adsense-account", page.site.ads?.client, "name"),
+    // One address for each page, whatever was behind the question mark.
+    found.noindex ? "" : `<link rel="canonical" href="${escape(page.site.origin + page.path.split("?")[0])}" />`,
     meta("og:site_name", "ZuzuPick"), meta("og:type", "website"), meta("og:title", found.title ?? page.title), meta("og:description", found.description ?? DESCRIPTION),
     meta("og:image", image), ...(image ? [meta("og:image:width", "1200"), meta("og:image:height", "630"), meta("twitter:card", "summary_large_image", "name")] : []),
   ].join("");
@@ -109,6 +136,16 @@ site.get("/i/:id", async (c) => {
 });
 site.get("/r/:id/card", async (c) => resultCard(await getResult(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
 site.get("/set/:id/card", async (c) => setCard(await getSet(c.req.param("id")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
+
+site.get("/vs/:pair/card", async (c) => { const [a, b] = c.req.param("pair").split("-vs-"); return duelCard(pair(a, b ?? ""), c.req.raw, c.env, c.executionCtx as ExecutionContext); });
+site.get("/who/:slug/card", async (c) => personCard(WHO.get(c.req.param("slug")), c.req.raw, c.env, c.executionCtx as ExecutionContext));
+site.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\n\nSitemap: ${new URL(c.req.url).origin}/sitemap.xml\n`));
+/** What search engines should know about: our sets, and the pages people voted on. */
+site.get("/sitemap.xml", async (c) => {
+  const { origin } = new URL(c.req.url);
+  const paths = ["/", ...OURS.map((s) => `/set/${s.id}`), ...(await worthFinding())];
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>\n`, 200, { "content-type": "application/xml", "cache-control": "public, max-age=3600" });
+});
 
 // Where the version before this one had its pages.
 for (const old of ["/l/*", "/p/*", "/g/*", "/games"]) site.get(old, (c) => c.redirect("/"));

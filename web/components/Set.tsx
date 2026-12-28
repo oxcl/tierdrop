@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import { party } from "@/lib/fx";
 import { type Shared, crowns, gameOf } from "@/lib/games";
 import { type Round, best, nextDeal } from "@/lib/mix";
+import { slugOf } from "@/lib/names";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
 import { Link, useRouter, useSite } from "@/lib/router";
@@ -73,8 +74,11 @@ function Open({ set, more, now, vs }: { set: PhotoSet; more: SetCard[]; now?: bo
       <ol className="s-games">{set.mix.map((id) => <li key={id}><b>{gameOf(id)!.name}</b><small>{gameOf(id)!.line}</small></li>)}</ol>
       <h2>Who's in it</h2>
       <div className="s-faces">
-        {set.top && <Photo pic={{ ...set.top, more: undefined }} className="first"><i>#1 · {set.top.share}%</i></Photo>}
-        {set.pics.filter((p) => p.src !== set.top?.src).map((p) => <Photo key={p.src} pic={p} later />)}
+        {[...(set.top ? [{ ...set.top, more: undefined }] : []), ...set.pics.filter((p) => p.src !== set.top?.src)].map((p) => {
+          const shown = p.src === set.top?.src ? <Photo pic={p} className="first"><i>#1 · {set.top!.share}%</i></Photo> : <Photo key={p.src} pic={p} later />;
+          // Everyone in ours has a page.
+          return set.authorId || mine ? <span key={p.src}>{shown}</span> : <Link key={p.src} href={`/who/${slugOf(p.name)}`}>{shown}</Link>;
+        })}
       </div>
       <Ad />
       <h2>More to play</h2>

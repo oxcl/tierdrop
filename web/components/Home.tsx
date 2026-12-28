@@ -5,6 +5,7 @@ import { Link } from "@/lib/router";
 import { type SetCard, toCard } from "@/lib/types";
 import { Ad } from "./Ad";
 import { Card, about } from "./Card";
+import { DuelCard } from "./Duel";
 import { Install } from "./Install";
 import { Glow, Photo } from "./photo";
 
@@ -25,7 +26,7 @@ function Hero({ set: s, rank, beat }: { set: SetCard; rank: number; beat: number
   );
 }
 
-export function Home({ cards }: Extract<View, { kind: "home" }>) {
+export function Home({ cards, duels }: Extract<View, { kind: "home" }>) {
   const [beat, setBeat] = useState(0);
   const [mine, setMine] = useState<SetCard | null>(null);
   useEffect(() => {
@@ -48,6 +49,7 @@ export function Home({ cards }: Extract<View, { kind: "home" }>) {
       {winning.length > 0 && <Shelf title="Winning right now" name="d-win">
         {winning.slice(0, 12).map((s) => <Link key={s.id} className="h-win" href={`/set/${s.id}`}><Photo pic={{ ...s.top!, name: "" }} later><i>{s.top!.share}%</i></Photo><strong>{s.top!.name || "This one"}</strong><small>{s.title}</small></Link>)}
       </Shelf>}
+      <Shelf title="One or the other" name="d-duels">{duels.map((d) => <DuelCard key={d[0].slug + d[1].slug} sides={d} />)}</Shelf>
       <Shelf title="Popular" name="d-popular">{popular.map((s, k) => <Card key={s.id} set={s} rank={k + 1} turn={1} />)}</Shelf>
       <Link className="h-make" href="/create"><span><strong>Your friends, your crushes, your lunch</strong><small>Add your own photos, send the link, settle it.</small></span><i aria-hidden="true">{[...new Map(hot.map((s) => [s.faces[2].src, s.faces[2]])).values()].slice(0, 5).map((p) => <Photo key={p.src} pic={{ ...p, name: "" }} later />)}</i><b className="a-btn">Create</b></Link>
       <Install />

@@ -4,6 +4,7 @@ import { type Shared, across, gameOf, markOf } from "../lib/games.ts";
 import type { Round } from "../lib/mix.ts";
 import type { PhotoSet, Pic, Shot } from "../lib/types.ts";
 import { HOME } from "../lib/site.ts";
+import type { Who } from "../lib/people.ts";
 import { cache } from "./db.ts";
 
 let font: Promise<ArrayBuffer> | undefined;
@@ -116,4 +117,36 @@ export async function setCard(set: PhotoSet | null, req: Request, env: Env, ctx:
       </div>
     </div>
   ), [1200, 630], [...four, LOGO]));
+}
+
+/** Two of them, and the question. */
+export async function duelCard(both: [Who, Who] | null, req: Request, env: Env, ctx: ExecutionContext) {
+  if (!both) return new Response("Not found", { status: 404 });
+  return kept(req, ctx, "", () => render(env, (
+    <div style={{ display: "flex", position: "relative", width: 1200, height: 630 }}>
+      {both.map(({ pic, name }) => (
+        <div key={name} style={{ display: "flex", position: "relative", width: 600, height: 630 }}>
+          <Photo pic={pic} w={600} h={630} />
+          <div style={{ display: "flex", position: "absolute", left: 0, bottom: 0, width: 600, padding: "120px 24px 34px", justifyContent: "center", textAlign: "center", fontSize: Math.min(68, 1000 / Math.max(6, name.length)), lineHeight: 1.05, backgroundImage: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.9))" }}>{name}</div>
+        </div>
+      ))}
+      <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: 1200, height: 150, justifyContent: "center", paddingTop: 28, backgroundImage: "linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0))" }}><Logo size={46} /></div>
+      <div style={{ display: "flex", position: "absolute", left: 525, top: 255, width: 150, height: 150, borderRadius: 75, background: "#ff3d7f", alignItems: "center", justifyContent: "center", fontSize: 62 }}>VS</div>
+    </div>
+  ), [1200, 630], [...both.map((w) => w.pic), LOGO]));
+}
+
+/** Somebody, big. */
+export async function personCard(who: Who | undefined, req: Request, env: Env, ctx: ExecutionContext) {
+  if (!who) return new Response("Not found", { status: 404 });
+  return kept(req, ctx, "", () => render(env, (
+    <div style={{ display: "flex", width: 1200, height: 630 }}>
+      <Photo pic={who.pic} w={600} h={630} />
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 600, padding: "44px 48px" }}>
+        <Logo size={46} />
+        <div style={{ display: "flex", fontSize: Math.min(110, 900 / Math.max(6, Math.max(...who.name.split(" ").map((x) => x.length)))), lineHeight: 1 }}>{who.name}</div>
+        <div style={{ display: "flex", fontSize: 34, opacity: 0.8 }}>{`${HOME}/who/${who.slug}`}</div>
+      </div>
+    </div>
+  ), [1200, 630], [who.pic, LOGO]));
 }

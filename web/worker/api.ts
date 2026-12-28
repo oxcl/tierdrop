@@ -4,6 +4,7 @@ import { MOST_BYTES } from "../lib/moving.ts";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OURS, ourSet } from "../lib/ours.ts";
+import { vote } from "./duels.ts";
 import { throttle } from "./limit.ts";
 import * as store from "./store.ts";
 import { Oops } from "./store.ts";
@@ -91,6 +92,12 @@ app.get("/results/:id", async (c) => {
   const result = await store.getResult(c.req.param("id"));
   if (!result) throw new Oops(404, "This result is gone.");
   return c.json(result);
+});
+
+/** A vote in one against one. Answers with how it stands now. */
+app.post("/duels", async (c) => {
+  await throttle(c.env, ipOf(c.req.raw.headers), "vote", 190, 600_000);
+  return c.json(await vote(await need(c), await json(c)));
 });
 
 app.post("/reports", async (c) => {

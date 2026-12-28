@@ -11,6 +11,7 @@ Quick picking games for the web and Android. Open a list, like dream cars or you
 ![The front page, a knockout between a chipmunk and a meerkat, a $15 team of cars, the wheel, and the result](docs/screenshots.webp)
 
 - **Eleven games**: smash or pass, save one, who would…?, stop the wheel, a $15 team, a mini tier list, knockout and more. Whoever makes a list picks which ones it's played with, and the last round is between your favourites.
+- **One or the other**: any two in a list face each other on a page of their own, everybody votes, and the winner meets the next one. Everyone has a page with how they're doing.
 - **Tug of war**, live, with everyone on their own phone.
 - **Made to be shared**: every result is a link and a picture. Friends play the very same rounds and see how alike you are.
 - **Videos to post**: any list turns into a vertical picture or video for TikTok, Reels or Shorts, made on your own device.

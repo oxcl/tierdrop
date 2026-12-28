@@ -19,7 +19,7 @@ const DAY = 86_400_000;
 const HALF_LIFE = 3 * DAY;
 /** No side of an uploaded photo is longer than this. Phones and browsers make them smaller before sending. */
 /** Percentages only show once this many people are behind them. */
-const CROWD_MIN = 3;
+export const CROWD_MIN = 3;
 const REPORTS_TO_HIDE = 3;
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 export const newId = (len = 10) => Array.from(crypto.getRandomValues(new Uint8Array(len)), (b) => ALPHABET[b % 32]).join("");
