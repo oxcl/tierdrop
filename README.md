@@ -13,6 +13,7 @@ Quick picking games for the web and Android. Open a list, like dream cars or you
 - **Eleven games**: smash or pass, save one, who would…?, stop the wheel, a $15 team, a mini tier list, knockout and more. Whoever makes a list picks which ones it's played with, and the last round is between your favourites.
 - **Tug of war**, live, with everyone on their own phone.
 - **Made to be shared**: every result is a link and a picture. Friends play the very same rounds and see how alike you are.
+- **Videos to post**: any list turns into a vertical video with sound for TikTok, Reels or Shorts, made on your own device.
 - **Your own lists** from your own photos and GIFs, several per person. Photos are made smaller on the device, which also removes their location.
 - **No account needed.** The website installs like an app and works on phones and computers.
 

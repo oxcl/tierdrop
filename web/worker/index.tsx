@@ -26,6 +26,10 @@ const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: strin
   [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)) } })],
   // What someone made on their own device. Only their browser knows what's in it.
   [/^\/set\/mine$/, async () => ({ view: { kind: "set", set: null }, title: "My photos", noindex: true })],
+  [/^\/set\/(\w+)\/video$/, async (c, id) => {
+    const set = id === "mine" ? null : await getSet(id, await viewer(c));
+    return set || id === "mine" ? { view: { kind: "video", set }, title: "Make a video", noindex: true } : GONE;
+  }],
   [/^\/set\/(\w+)(\/play)?$/, async (c, id, query, play) => {
     const vs = query.get("vs");
     const [set, other] = await Promise.all([getSet(id, await viewer(c)), vs ? getResult(vs) : null]);

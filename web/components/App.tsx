@@ -6,6 +6,7 @@ import { Privacy, Terms } from "./legal";
 import { Me } from "./Me";
 import { ResultPage, SetPage } from "./Set";
 import { Tug } from "./Tug";
+import { VideoPage } from "./Video";
 
 function Rope({ code }: { code: string }) {
   const router = useRouter();
@@ -22,6 +23,7 @@ function Show({ view: v }: { view: View }) {
   switch (v.kind) {
     case "home": return <Home {...v} />;
     case "set": return <SetPage {...v} />;
+    case "video": return <VideoPage {...v} />;
     case "result": return <ResultPage result={v.result} />;
     case "tug": return <Rope code={v.code} />;
     case "create": return <Create />;

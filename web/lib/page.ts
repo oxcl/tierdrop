@@ -6,6 +6,8 @@ export type View =
   | { kind: "home"; cards: SetCard[] }
   /** Without a set it's the one made in this browser. */
   | { kind: "set"; set: PhotoSet | null; /** Straight into the first round. */ play?: boolean; vs?: Shared }
+  /** Videos to post, made out of a set. */
+  | { kind: "video"; set: PhotoSet | null }
   | { kind: "result"; result: Shared }
   | { kind: "tug"; code: string }
   | { kind: "create" } | { kind: "me" } | { kind: "privacy" } | { kind: "terms" } | { kind: "gone" };

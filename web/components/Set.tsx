@@ -64,6 +64,7 @@ function Open({ set, now, vs }: { set: PhotoSet; now?: boolean; vs?: Shared }) {
       <div className="row">
         {!mine && <button className="a-btn quiet" onClick={() => { wake(); play("swoosh"); router.push(`/t/${newCode()}?set=${set.id}`); }}>Play live</button>}
         {mine ? <Link className="a-btn quiet" href="/create">Edit or get a link</Link> : <button className="a-btn quiet" onClick={() => void share()}>Share</button>}
+        <Link className="a-btn quiet" href={`/set/${set.id}/video`}>Make a video</Link>
       </div>
       <p className="hint" role="status">{note}</p>
       <ol className="s-games">{set.mix.map((id) => <li key={id}><b>{gameOf(id)!.name}</b><small>{gameOf(id)!.line}</small></li>)}</ol>

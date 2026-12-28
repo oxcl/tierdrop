@@ -19,3 +19,5 @@
 **Words.** Short, spoken, a bit cheeky. Say what happened, never "Oops". Nunito, heavy.
 
 **Sound.** Files are in `shared/sounds`, made by `shared/make-sounds.py`.
+
+**Videos** are drawn by `web/lib/film.ts` and packed by `web/lib/render.ts`. The first frame says what it is, because that's the cover. Names and questions stay out of the bottom and the edges, where apps put their own buttons. The photographer is named on every photo, and the beat is our own.
