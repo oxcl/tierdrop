@@ -1,23 +1,26 @@
-/** Short vertical videos out of a set: a list of things to draw, each for a while, and the sounds that go with them. */
+/** Things to post, made out of a set: one picture that stays, or rounds against the clock. No sound, because that gets picked in the app it is posted in. */
 import { ASKS } from "./games.ts";
 import { shuffle } from "./mix.ts";
-import type { Sound } from "./sound.ts";
 import type { PhotoSet, Pic } from "./types.ts";
 
 export const [W, H, FPS] = [1080, 1920, 30];
 type G = CanvasRenderingContext2D;
 export type Images = Map<string, HTMLImageElement>;
-type Scene = { long: number; /** `t` is in seconds since it started. */ draw: (g: G, t: number) => void; cues?: [at: number, sound: Sound, rate?: number][] };
-export type Film = { long: number; draw: (g: G, t: number) => void; cues: { at: number; sound: Sound; rate: number }[]; caption: string };
+type Scene = { long: number; /** `t` is in seconds since it started. */ draw: (g: G, t: number) => void };
+export type Film = { long: number; draw: (g: G, t: number) => void; caption: string };
 
-export type StyleId = "versus" | "save" | "smash" | "likely" | "team";
-export const STYLES: { id: StyleId; name: string; min: number; ask: string }[] = [
-  { id: "versus", name: "This or that", min: 4, ask: "What were your picks?" },
-  { id: "save", name: "Save one", min: 4, ask: "Which ones did you save?" },
-  { id: "smash", name: "Smash or pass", min: 4, ask: "How many did you smash?" },
-  { id: "likely", name: "Who would…?", min: 4, ask: "What did you say?" },
-  { id: "team", name: "$15 team", min: 10, ask: "What's your team?" },
+export type StyleId = "save" | "team" | "go" | "versus" | "smash" | "likely";
+/** `says` is what stands on the picture, `ask` is the end of a video that has one. */
+export const STYLES: { id: StyleId; name: string; min: number; says: string; ask: string }[] = [
+  { id: "save", name: "Save one", min: 4, says: "You can only save one", ask: "Which ones did you save?" },
+  { id: "team", name: "$15 team", min: 10, says: "Build your team", ask: "What's your team?" },
+  { id: "go", name: "One has to go", min: 6, says: "One has to go", ask: "Who had to go?" },
+  { id: "versus", name: "This or that", min: 8, says: "One from each row", ask: "What were your picks?" },
+  { id: "smash", name: "Smash or pass", min: 6, says: "Smash or pass?", ask: "How many did you smash?" },
+  { id: "likely", name: "Who would…?", min: 4, says: "", ask: "What did you say?" },
 ];
+/** Without `moves` it's one picture. `frame` puts something before and after it. */
+export type Options = { moves: boolean; frame: boolean };
 
 const PINK = "#ff3d7f", GOLD = "#ffc53d", GREEN = "#4be08a";
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -77,14 +80,25 @@ function scaled(g: G, x: number, y: number, by: number, draw: () => void) {
   if (by <= 0) return;
   g.save(); g.translate(x, y); g.scale(by, by); g.translate(-x, -y); draw(); g.restore();
 }
-/** The name, and small under it who took the photo: their licences ask for that. `inside` is where the photo goes on under it, `right` keeps clear of what's in the middle of the screen. */
+/** The name. `inside` is where the photo goes on under it, `right` keeps clear of what's in the middle of the screen. */
 function label(g: G, pic: Pic, [x, y, w, h]: Box, size: number, { inside = false, right = false, less = 0 } = {}) {
-  shade(g, [x, y + h - size * 2.6, w, size * 2.6], "#0000", "#000b");
-  if (inside) shade(g, [x, y + h, w, size * 1.6], "#000b", "#0000");
-  const from = pic as Pic & { by?: string; licence?: string };
-  const [at, room, side] = [right ? x + w - size * 0.45 : x + size * 0.45, w - size * 0.9 - less, right ? "right" : "left"] as const;
-  if (pic.name) line(g, pic.name, at, y + h - size * (from.by ? 0.72 : 0.45), size, room, "#fff", side);
-  if (from.by) { g.globalAlpha = 0.8; line(g, `Photo: ${from.by}, ${from.licence}`, at, y + h - size * 0.24, Math.max(18, size * 0.26), room, "#fff", side); g.globalAlpha = 1; }
+  if (!pic.name) return;
+  shade(g, [x, y + h - size * 2.4, w, size * 2.4], "#0000", "#000b");
+  if (inside) shade(g, [x, y + h, w, size * 1.4], "#000b", "#0000");
+  line(g, pic.name, right ? x + w - size * 0.45 : x + size * 0.45, y + h - size * 0.45, size, w - size * 0.9 - less, "#fff", right ? "right" : "left");
+}
+/** White with a black edge, like the text people put on their own posts. */
+function shout(g: G, text: string, y: number, size: number, room: number) {
+  font(g, size);
+  const rows: string[] = [];
+  for (const word of text.split(" ")) {
+    const longer = rows.length ? `${rows.at(-1)} ${word}` : word;
+    if (rows.length && g.measureText(longer).width <= room) rows[rows.length - 1] = longer; else rows.push(word);
+  }
+  g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = size * 0.2; g.strokeStyle = "#000";
+  const at = (k: number) => y + (k - (rows.length - 1) / 2) * size * 1.08 + size * 0.34;
+  rows.forEach((r, k) => g.strokeText(r, W / 2, at(k), room));
+  g.fillStyle = "#fff"; rows.forEach((r, k) => g.fillText(r, W / 2, at(k), room));
 }
 
 /** What you'd see on a finished phone stays clear: apps put their own buttons over the bottom and the right. */
@@ -94,8 +108,8 @@ const TALL: Box[] = [[0, 0, W / 2 - 4, H / 2 - 4], [W / 2 + 4, 0, W / 2 - 4, H /
 const WIDE: Box[] = [[0, 320, W / 2 - 4, 480], [W / 2 + 4, 320, W / 2 - 4, 480], [0, 1130, W / 2 - 4, 430], [W / 2 + 4, 1130, W / 2 - 4, 430]];
 
 /** Shuffles a set into a new video. `host` is the address at the end. */
-export function film(set: PhotoSet, style: StyleId, images: Images, host: string): Film {
-  const { name, ask } = STYLES.find((s) => s.id === style)!;
+export function film(set: PhotoSet, style: StyleId, images: Images, host: string, { moves, frame }: Options): Film {
+  const { name, ask, says } = STYLES.find((s) => s.id === style)!;
   const order = shuffle(set.pics);
   /** `n` rounds of `size`, without anybody twice as long as there are enough. */
   const rounds = (size: number, n: number) => Array.from({ length: n }, (_, k) => {
@@ -116,7 +130,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
     g.fillStyle = `rgba(0,0,0,${dim})`; g.fillRect(0, 0, W, H);
   };
   const open: Scene = {
-    long: 1.5, cues: [[0, "hot"], [1.3, "swoosh"]],
+    long: 1.5,
     draw: (g, t) => {
       strips(g, t, 0.15);
       shade(g, [0, 380, W, 420], "#0000", "#000b"); g.fillStyle = "#000b"; g.fillRect(0, 800, W, 260); shade(g, [0, 1060, W, 420], "#000b", "#0000");
@@ -126,7 +140,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
     },
   };
   const close: Scene = {
-    long: 2.8, cues: [[0, "win"]],
+    long: 2.8,
     draw: (g, t) => {
       strips(g, t, 0.72);
       scaled(g, W / 2, 800, pop(t / 0.35), () => block(g, ask, 760, 150, W - 140));
@@ -139,6 +153,39 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
     line(g, text, W / 2, TOP + 60, 66, W - 160);
     for (let n = 0; n < of; n++) { g.fillStyle = n < k ? "#fff" : n === k ? GOLD : "#fff5"; g.beginPath(); g.roundRect(W / 2 + (n - of / 2) * 56 + 5, TOP + 92, 46, 9, 5); g.fill(); }
   };
+  /** The address, small enough not to be in the way. */
+  const mark = (g: G, y: number) => { g.globalAlpha = 0.8; line(g, host, W / 2, y, 34, W - 200); g.globalAlpha = 1; };
+  /** A question over a few rows of photos. */
+  const sheet = (pics: Pic[], text: string, across: number, between?: string) => (g: G) => {
+    const down = Math.ceil(pics.length / across);
+    const [top, gap] = [330, 8];
+    const [w, h] = [(W - gap * (across - 1)) / across, Math.min(480, (1670 - top) / down - gap)];
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    shout(g, text, 215, 96, W - 90);
+    pics.forEach((p, k) => {
+      const box: Box = [(k % across) * (w + gap), top + Math.floor(k / across) * (h + gap), w, h];
+      photo(g, images, p, box); label(g, p, box, across > 2 ? 36 : 46, { right: !!between && k % 2 === 1 });
+    });
+    if (between) for (let k = 0; k < down; k++) shout(g, between, top + k * (h + gap) + h / 2, 76, 200);
+    mark(g, top + down * (h + gap) + 44);
+  };
+  const wide = set.pics.some((p) => p.wide);
+  const question = shuffle(ASKS.map(([q]) => q))[0];
+  const four = (text: string) => (g: G) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    order.slice(0, 4).forEach((p, n) => { photo(g, images, p, grid[n]); label(g, p, grid === TALL ? [grid[n][0], grid[n][1], grid[n][2], (n < 2 ? 730 : BOTTOM) - grid[n][1]] : grid[n], 54, { inside: grid === TALL, right: n % 2 === 1 }); });
+    // A little higher where it would cover the hair of the lower two.
+    shout(g, text, H / 2 - (grid === TALL ? 50 : 0), text.length > 24 ? 96 : 116, W - 110);
+    mark(g, BOTTOM + 60);
+  };
+  const still: Record<StyleId, () => (g: G) => void> = {
+    save: () => four(says),
+    likely: () => four(`Who would ${question}?`),
+    go: () => sheet(order.slice(0, 6), says, 2),
+    versus: () => sheet(order.slice(0, 8), says, 2, "or"),
+    smash: () => (wide || order.length < 9 ? sheet(order.slice(0, 6), says, 2) : sheet(order.slice(0, 9), says, 3)),
+    team: () => (g) => { middle.team()[0].draw(g, 5.4); mark(g, 1612); },
+  };
   /** A ring that runs out, with something in the middle. */
   const clock = (g: G, y: number, r: number, left: number, text: string, color: string) => {
     g.fillStyle = "#0b0b10"; g.beginPath(); g.arc(W / 2, y, r, 0, 7); g.fill();
@@ -148,8 +195,9 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
   };
 
   const middle: Record<StyleId, () => Scene[]> = {
+    go: () => rounds(6, 4).map((six) => ({ long: 3.5, draw: sheet(six, says, 2) })),
     versus: () => rounds(2, 6).map(([a, b], k, all) => ({
-      long: 2.7, cues: [[0, "swoosh"], [0.3, "drop"], [1.1, "tick"], [1.5, "tick"], [1.9, "tick", 1.15], [2.3, "tick", 1.3]],
+      long: 2.7,
       draw: (g, t) => {
         const x = (1 - ease(t / 0.32)) * W;
         const [up, down]: Box[] = [[-x, 0, W, H / 2 - 5], [x, H / 2 + 5, W, H / 2 - 5]];
@@ -160,7 +208,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
       },
     })),
     save: () => rounds(4, 4).map((four, k, all) => ({
-      long: 3.9, cues: [[0, "drop"], [0.12, "drop", 1.1], [0.24, "drop", 1.2], [0.36, "drop", 1.3], [0.7, "tick"], [1.7, "tick", 1.15], [2.7, "tick", 1.3], [3.55, "hot"]],
+      long: 3.9,
       draw: (g, t) => {
         four.forEach((p, n) => scaled(g, grid[n][0] + W / 4, grid[n][1] + grid[n][3] / 2, pop((t - n * 0.12) / 0.28), () => quarter(g, p, n, t, H / 2 - 4, grid === TALL ? 130 : 0)));
         top(g, "You can only save one", k, all.length);
@@ -172,7 +220,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
     likely: () => {
       const asks = shuffle(ASKS.map(([q]) => q));
       return rounds(4, 5).map((four, k, all) => ({
-        long: 3.4, cues: [[0, "swoosh"], [0.25, "pick"], [1.4, "tick"], [2, "tick"], [2.6, "tick", 1.2]],
+        long: 3.4,
         draw: (g, t) => {
           const y = (1 - ease(t / 0.3)) * 160;
           four.forEach((p, n) => quarter(g, p, n, t, 800));
@@ -184,7 +232,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
       }));
     },
     smash: () => order.slice(0, 8).map((p, k, all) => ({
-      long: 1.9, cues: [[0, "swoosh"], [0.9, "tick"], [1.4, "tick", 1.2]],
+      long: 1.9,
       draw: (g, t) => {
         const y = (1 - ease(t / 0.25)) * 300;
         g.fillStyle = "#0b0b10"; g.fillRect(0, 0, W, H);
@@ -204,7 +252,7 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
       const [x0, gap, high] = [150, 12, 236];
       const w = (W - x0 - 40 - gap * (wide - 1)) / wide;
       return [{
-        long: 11.5, cues: [...[0, 1, 2, 3, 4].map((k): [number, Sound, number] => [k * 0.9, "drop", 1.3 - k * 0.08]), ...[6.5, 7.5, 8.5, 9.5, 10.5].map((at, k): [number, Sound, number] => [at, "tick", 1 + k * 0.08])],
+        long: 11.5,
         draw: (g, t) => {
           g.fillStyle = "#0d0d13"; g.fillRect(0, 0, W, H);
           line(g, "Build your team", W / 2, 175, 84, W - 120); line(g, "You have $15", W / 2, 262, 62, W - 160, GREEN);
@@ -221,17 +269,17 @@ export function film(set: PhotoSet, style: StyleId, images: Images, host: string
     },
   };
 
-  const scenes: Scene[] = [open, ...middle[style](), close];
+  const main: Scene[] = moves ? middle[style]() : [{ long: 8, draw: still[style]() }];
+  const scenes = frame ? [open, ...main, close] : main;
   let long = 0;
   const starts = scenes.map((s) => (long += s.long) - s.long);
   return {
     long,
-    cues: scenes.flatMap((s, k) => (s.cues ?? []).map(([at, sound, rate = 1]) => ({ at: starts[k] + at, sound, rate }))),
     draw: (g, t) => {
       const k = Math.max(0, starts.findLastIndex((s) => t >= s));
       g.globalAlpha = 1; g.fillStyle = "#0b0b10"; g.fillRect(0, 0, W, H);
       scenes[k].draw(g, t - starts[k]);
     },
-    caption: `${name}: ${set.title}. ${ask} Play it yourself: ${host}`,
+    caption: `${style === "likely" && !moves ? `Who would ${question}?` : says || name} ${set.title}${set.id === "mine" ? `. ${host}` : `: ${host}/set/${set.id}`}`,
   };
 }

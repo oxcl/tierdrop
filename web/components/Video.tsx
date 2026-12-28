@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { type Film, H, type Images, STYLES, type StyleId, W, film } from "@/lib/film";
+import { type Film, H, type Images, type Options, STYLES, type StyleId, W, film } from "@/lib/film";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
 import { Link, useRouter, useSite } from "@/lib/router";
-import { load, mixdown, toFile } from "@/lib/render";
-import { muted } from "@/lib/sound";
+import { load, toFile } from "@/lib/render";
 import type { PhotoSet } from "@/lib/types";
 import { Glow } from "./photo";
 
@@ -20,39 +19,43 @@ function Maker({ set }: { set: PhotoSet }) {
   const { host } = useSite();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [images, setImages] = useState<Images | null>(null);
-  const [style, setStyle] = useState<StyleId>("versus");
+  const [style, setStyle] = useState<StyleId>("save");
   const [now, setNow] = useState<Film | null>(null);
-  const [sound, setSound] = useState(false);
+  const [options, setOptions] = useState<Options>({ moves: false, frame: false });
   /** How far along the file is, from 0 to 1. */
   const [part, setPart] = useState<number | null>(null);
   const [file, setFile] = useState<{ file: File; url: string } | null>(null);
   const [note, setNote] = useState("");
   const gone = useRef(false);
 
-  useEffect(() => { gone.current = false; void load(set.pics).then(setImages); setSound(!muted()); return () => { gone.current = true; }; }, []);
-  const fresh = (id: StyleId) => { setStyle(id); setFile(null); setNote(""); if (images) setNow(film(set, id, images, host)); };
+  useEffect(() => { gone.current = false; void load(set.pics).then(setImages); return () => { gone.current = true; }; }, []);
+  const fresh = (id: StyleId, how = options) => { setStyle(id); setOptions(how); setFile(null); setNote(""); if (images) setNow(film(set, id, images, host, how)); };
   useEffect(() => { if (images) fresh(style); }, [images]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
   const busy = part !== null;
-  // Plays it over and over, with its sound.
+  // Plays it over and over.
   useEffect(() => {
     if (!now || busy) return;
     const g = canvas.current!.getContext("2d")!;
-    let [frame, over, from] = [0, false, performance.now()];
-    let ctx: AudioContext | undefined;
-    if (sound) void mixdown(now).then((buffer) => {
-      if (over) return;
-      ctx = new AudioContext();
-      const src = ctx.createBufferSource();
-      src.buffer = buffer; src.loop = true; src.connect(ctx.destination);
-      from = performance.now(); src.start();
-    }).catch(() => {});
-    const step = () => { now.draw(g, ((performance.now() - from) / 1000) % now.long); frame = requestAnimationFrame(step); };
+    const from = performance.now();
+    let frame = 0;
+    const step = () => { now.draw(g, ((performance.now() - from) / 1000) % now.long); if (options.moves || options.frame) frame = requestAnimationFrame(step); };
     step();
-    return () => { over = true; cancelAnimationFrame(frame); void ctx?.close(); };
-  }, [now, busy, sound]);
+    return () => cancelAnimationFrame(frame);
+  }, [now, busy]);
 
+  const picture = () => {
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    now!.draw(c.getContext("2d")!, 0);
+    c.toBlob((b) => {
+      if (!b) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b); a.download = `zuzupick-${set.id}-${style}.jpg`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    }, "image/jpeg", 0.93);
+  };
   const make = async () => {
     setPart(0); setNote("");
     const blob = await toFile(now!, canvas.current!, setPart, () => gone.current).catch((e) => { console.warn(e); return null; });
@@ -72,7 +75,11 @@ function Maker({ set }: { set: PhotoSet }) {
         <div className="v-styles">{STYLES.filter((s) => s.min <= set.pics.length && (s.id !== "smash" || set.mix.includes("smash"))).map((s) => <button key={s.id} aria-pressed={s.id === style} disabled={busy} onClick={() => fresh(s.id)}>{s.name}</button>)}</div>
         <div className="row">
           <button className="a-btn quiet" disabled={busy || !now} onClick={() => fresh(style)}>Shuffle</button>
-          <button className="a-btn quiet" disabled={busy} onClick={() => setSound(!sound)}>{sound ? "Sound off" : "Sound on"}</button>
+          {options.moves || options.frame ? null : <button className="a-btn quiet" disabled={!now} onClick={picture}>Save picture</button>}
+        </div>
+        <div className="v-more">
+          <label><input type="checkbox" checked={options.moves} disabled={busy} onChange={() => fresh(style, { ...options, moves: !options.moves })} />Rounds with a countdown</label>
+          <label><input type="checkbox" checked={options.frame} disabled={busy} onChange={() => fresh(style, { ...options, frame: !options.frame })} />Intro and outro</label>
         </div>
         {file ? <div className="row">
           {can && <button className="a-btn" onClick={() => void navigator.share({ files: [file.file], text: now!.caption }).catch(() => {})}>Post it</button>}
@@ -82,7 +89,7 @@ function Maker({ set }: { set: PhotoSet }) {
           <button className="a-btn quiet" disabled={!now} onClick={() => void navigator.clipboard.writeText(now!.caption).then(() => setNote("Caption copied"), () => prompt("Copy this", now!.caption))}>Copy a caption</button>
           <Link className="a-btn quiet" href={`/set/${set.id}`}>Back</Link>
         </div>
-        <p className="hint" role="status">{note || (busy ? "Keep this page open." : "")}</p>
+        <p className="hint" role="status">{note || (busy ? "Keep this page open." : "It has no sound, so you can add a trending one when you post it.")}</p>
       </div>
     </main>
   );
