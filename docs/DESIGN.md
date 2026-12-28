@@ -27,3 +27,14 @@
 **Sound.** Files are in `shared/sounds`, made by `shared/make-sounds.py`.
 
 **Videos** are drawn by `web/lib/film.ts` and packed by `web/lib/render.ts`. They should look like a person made them: one still picture, big plain text, no sound, because the song gets picked in TikTok. Rounds, an intro and an outro are options. Credits are on the list's page, which the caption links to.
+
+## Pages about somebody, and about two of them
+
+- What we write ourselves is in `web/content`: `people.ts` for biographies, `duels.ts` for articles about a pair. Whoever isn't there yet gets the start of their Wikipedia article, named and linked, and pairs get a text made out of the facts.
+- `web/lib/facts.json` has the facts, from Wikidata. A birthday that didn't match the Wikipedia article was corrected or left out.
+- Numbers only show once enough people voted. `?demo=1` behind any `/who/` or `/vs/` address fills the page with made-up ones, says so, saves no votes and stays out of search engines.
+
+## Photos
+
+- Our own have `at` (where the face is) and `fit` (how wide a crop may get before it cuts into it). In a box wider than that, the photo stays in the middle on a blurred copy of itself.
+- Somebody's own photos are never cropped in a game, a share picture or a video.

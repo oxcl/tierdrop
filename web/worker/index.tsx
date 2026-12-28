@@ -28,26 +28,28 @@ const boast = (r: NonNullable<Awaited<ReturnType<typeof getResult>>>) =>
 
 const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: string) => Promise<Found>][] = [
   [/^\/$/, async (c) => ({ view: { kind: "home", cards: await feed(await viewer(c)), duels: ofTheDay(Math.floor(Date.now() / 86_400_000)) } })],
-  [/^\/vs\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/, async (c, x, _, y) => {
+  [/^\/vs\/([a-z0-9-]+)-vs-([a-z0-9-]+)$/, async (c, x, query, y) => {
     const both = pair(x, y);
     if (!both) return GONE;
-    const d = await duel(both, await viewer(c));
+    const demo = query.has("demo");
+    const d = await duel(both, await viewer(c), demo);
     const [a, b] = both;
     const all = d.votes.a + d.votes.b;
     const [ahead, share] = d.votes.a >= d.votes.b ? [a, d.votes.a] : [b, d.votes.b];
     const path = `/vs/${a.slug}-vs-${b.slug}`;
     return {
-      view: { kind: "duel", ...d, sets: d.sets.map((s) => toCard(ourSet(s.id)!, 0)) }, path, title: `${a.name} vs ${b.name}`, image: `${path}/card`, noindex: all < ENOUGH,
-      description: all < ENOUGH ? `${a.name} or ${b.name}? Vote and see who wins.` : `${ahead.name} is ahead with ${Math.round((100 * share) / all)}% of ${all} votes. Who's yours?`,
+      view: { kind: "duel", ...d, sets: d.sets.map((s) => toCard(ourSet(s.id)!, 0)) }, path, title: `${a.name} vs ${b.name}`, image: `${path}/card`, noindex: demo || all < ENOUGH,
+      description: demo || all < ENOUGH ? `${a.name} or ${b.name}? ${d.sums[0] ?? ""} Vote and see who wins.`.replace("  ", " ") : `${ahead.name} is ahead with ${Math.round((100 * share) / all)}% of ${all} votes. Who's yours?`,
     };
   }],
-  [/^\/who\/([a-z0-9-]+)$/, async (_, slug) => {
+  [/^\/who\/([a-z0-9-]+)$/, async (_, slug, query) => {
     const who = WHO.get(slug);
     if (!who) return GONE;
-    const p = await person(who);
+    const demo = query.has("demo");
+    const p = await person(who, demo);
     return {
-      view: { kind: "person", ...p, sets: p.sets.map((id) => toCard(ourSet(id)!, 0)) }, title: who.name, image: `/who/${slug}/card`, noindex: p.votes < ENOUGH,
-      description: [`${who.name} against everyone else.`, ...p.facts.slice(0, 3).map((f) => `${f.label}: ${f.pct}%.`)].join(" "),
+      view: { kind: "person", ...p, sets: p.sets.map((id) => toCard(ourSet(id)!, 0)) }, title: who.name, image: `/who/${slug}/card`, noindex: demo || p.votes < ENOUGH,
+      description: [`${who.name}: ${p.about.is ? `${p.about.is}. ` : ""}Facts, rankings and every one against one.`, ...(demo ? [] : p.facts.slice(0, 2).map((f) => `${f.label}: ${f.pct}%.`))].join(" "),
     };
   }],
   // What someone made on their own device. Only their browser knows what's in it.

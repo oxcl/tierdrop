@@ -141,7 +141,7 @@ export async function createSet(user: User, body: any): Promise<string> {
 }
 
 const picsOf = (kept: string): Pic[] => (JSON.parse(kept) as Kept).map(({ name, shots }) => {
-  const [first, ...more] = shots.map((s) => ({ src: `/i/${s.id}`, ...(s.w ? { wide: true } : { at: "50% 25%" }) }));
+  const [first, ...more] = shots.map((s) => ({ src: `/i/${s.id}`, safe: true, ...(s.w ? { wide: true } : { at: "50% 25%" }) }));
   return { name, ...first, ...(more.length && { more }) };
 });
 const toSet = (r: any): PhotoSet => {

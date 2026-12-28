@@ -1,3 +1,7 @@
+import { DUELS } from "../content/duels.ts";
+import { PEOPLE } from "../content/people.ts";
+import { about } from "../lib/about.ts";
+import { pair } from "../worker/duels.ts";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAMES, alike, askFrom, fits } from "../lib/games";
@@ -102,6 +106,30 @@ describe("api", () => {
     const [html2, map2] = await Promise.all(["/vs/margot-robbie-vs-zendaya", "/sitemap.xml"].map(async (p) => (await exports.default.fetch(`https://x${p}`)).text()));
     expect([html2.includes('content="noindex"'), html2.includes('rel="canonical" href="https://x/vs/margot-robbie-vs-zendaya"'), map2.includes("/vs/margot-robbie-vs-zendaya"), map2.includes("/who/zendaya")]).toEqual([false, true, true, true]);
     expect((await exports.default.fetch("https://x/vs/zendaya-vs-pizza")).status).toBe(404);
+  });
+  it("counts votes by day, and example pages neither count nor get found", async () => {
+    const days = async () => (await env.DB.prepare("select sum(a_wins) as won, sum(n) as n, count(*) as days from duel_days where a = 'jennie' and b = 'lisa'").first()) as any;
+    const [x, y] = [await person(), await person()];
+    const vote = (p: { token: string }, pick: string) => call("POST", "/duels", p.token, { a: "jennie", b: "lisa", pick });
+    await vote(x, "jennie"); await vote(y, "jennie"); await vote(x, "jennie");
+    expect(await days()).toEqual({ won: 2, n: 2, days: 1 });
+    // Changing your mind on another day changes the day you voted on.
+    await env.DB.batch([env.DB.prepare("update duel_days set day = day - 2 where a = 'jennie'"), env.DB.prepare("update duel_votes set day = day - 2 where a = 'jennie'")]);
+    await vote(x, "lisa");
+    expect(await days()).toEqual({ won: 1, n: 2, days: 1 });
+    const get = async (path: string) => (await exports.default.fetch(`https://x${path}`)).text();
+    for (const path of ["/who/jennie", "/vs/jennie-vs-lisa"]) {
+      const [real, demo] = await Promise.all([get(path), get(`${path}?demo=1`)]);
+      expect([real.includes("Example numbers"), demo.includes("Example numbers"), demo.includes('content="noindex"')]).toEqual([false, true, true]);
+    }
+    expect(await days()).toEqual({ won: 1, n: 2, days: 1 });
+  });
+  it("only writes about people who are here, and only links to pages there are", () => {
+    for (const slug of Object.keys(PEOPLE)) expect(WHO.has(slug), slug).toBe(true);
+    for (const key of Object.keys(DUELS)) { const [a, b] = key.split("-vs-"); expect(pair(a, b)?.map((w) => w.slug).join("-vs-"), key).toBe(key); }
+    for (const { text } of [...Object.values(PEOPLE), ...Object.values(DUELS)]) for (const [, kind, id] of text.matchAll(/\]\(\/(who|vs)\/([a-z0-9-]+)\)/g)) expect(kind === "who" ? WHO.has(id) : !!pair(...(id.split("-vs-") as [string, string])), id).toBe(true);
+    // Whoever is alive has an age that makes sense.
+    for (const w of WHO.values()) for (const { label, value } of about(w, Date.now()).rows) if (label === "Age") expect(Number(value) > 17 && Number(value) < 90, `${w.name} ${value}`).toBe(true);
   });
   it("has a page of its own for everyone, and enough to face", () => {
     const names = new Set(OURS.flatMap((s) => s.pics.map((p) => p.name)));

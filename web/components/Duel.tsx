@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { GOLD, burst, jolt } from "@/lib/fx";
 import { duelPath } from "@/lib/names";
@@ -10,9 +10,11 @@ import type { Face } from "@/lib/people";
 import type { Votes } from "@/worker/duels";
 import { Ad } from "./Ad";
 import { Card } from "./Card";
-import { Glow, Photo, Photos, warm } from "./photo";
+import { Demo, Line, Meter, Numbers, demoed } from "./charts";
+import { Asked, From, Text } from "./Text";
+import { Glow, Photo, warm } from "./photo";
 
-const plain = <T extends Pic>(p: T): T => ({ ...p, name: "" });
+export const plain = <T extends Pic>(p: T): T => ({ ...p, name: "" });
 
 /** Two on a shelf, and the way to their page. */
 export const DuelCard = ({ sides: [a, b] }: { sides: [Face, Face] }) => (
@@ -21,12 +23,12 @@ export const DuelCard = ({ sides: [a, b] }: { sides: [Face, Face] }) => (
     <strong>{a.name} vs {b.name}</strong>
   </Link>
 );
-const Sets = ({ title, sets }: { title: string; sets: SetCard[] }) => <><h2>{title}</h2><div className="h-row d-more">{sets.map((s) => <Card key={s.id} set={s} turn={1} />)}</div></>;
-function Credits({ of }: { of: Pic[] }) {
+export const Sets = ({ title, sets }: { title: string; sets: SetCard[] }) => <><h2>{title}</h2><div className="h-row d-more">{sets.map((s) => <Card key={s.id} set={s} turn={1} />)}</div></>;
+export function Credits({ of }: { of: Pic[] }) {
   const all = of.flatMap((p) => [p, ...(p.more ?? [])].map((x) => ({ ...(x as Partial<Credit>), src: x.src, name: p.name }))).filter((x) => x.by);
   return <details><summary>Photo credits</summary><ul>{all.map((p) => <li key={p.src}><a href={p.page} rel="noreferrer">{p.name}</a>: {p.by}, {p.licence}</li>)}</ul></details>;
 }
-function useShare(path: string, text: string) {
+export function useShare(path: string, text: string) {
   const { origin } = useSite();
   const [note, setNote] = useState("");
   return { note, share: async () => {
@@ -40,7 +42,7 @@ function useShare(path: string, text: string) {
 let reign = { slug: "", n: 0 };
 const seen = new Set<string>();
 
-export function DuelPage({ sides, votes: given, facts, sets, next }: Extract<View, { kind: "duel" }>) {
+export function DuelPage({ sides, votes: given, facts, sets, next, about, post, same, sums, asked, days, common, demo }: Extract<View, { kind: "duel" }>) {
   const router = useRouter();
   const [a, b] = sides;
   const path = duelPath(a.slug, b.slug);
@@ -50,10 +52,11 @@ export function DuelPage({ sides, votes: given, facts, sets, next }: Extract<Vie
   const [failed, setFailed] = useState(false);
   const { note, share } = useShare(path, `${a.name} or ${b.name}?`);
   const { mine } = votes;
+  const at = demoed(demo);
   // The winner stays, and faces someone they haven't yet.
   const to = [mine ?? 0, 1 - (mine ?? 0)].flatMap((k) => next[k].map((p): [Face, Face] => [sides[k], p])).find(([x, y]) => duelPath(x.slug, y.slug) !== path && !seen.has(duelPath(x.slug, y.slug)));
   useEffect(() => { seen.add(path); warm([...sides, ...next[0].slice(0, 2), ...next[1].slice(0, 2)].map((p) => ({ ...p, more: undefined }))); }, []);
-  const go = () => { if (to) { play("swoosh"); router.push(duelPath(to[0].slug, to[1].slug)); } };
+  const go = () => { if (to) { play("swoosh"); router.push(at(duelPath(to[0].slug, to[1].slug))); } };
 
   const pick = async (k: 0 | 1, el?: Element | null) => {
     if (mine === k) return;
@@ -64,7 +67,7 @@ export function DuelPage({ sides, votes: given, facts, sets, next }: Extract<Vie
     n[k]++;
     if (mine === null) reign = { slug: sides[k].slug, n: reign.slug === sides[k].slug ? reign.n + 1 : 1 };
     setVotes({ a: n[0], b: n[1], mine: k }); setFresh(true); setFailed(false);
-    await api<Votes>("/duels", "POST", { a: a.slug, b: b.slug, pick: sides[k].slug }).then(setVotes, () => { setVotes(before); setFailed(true); });
+    if (!demo) await api<Votes>("/duels", "POST", { a: a.slug, b: b.slug, pick: sides[k].slug }).then(setVotes, () => { setVotes(before); setFailed(true); });
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -92,41 +95,41 @@ export function DuelPage({ sides, votes: given, facts, sets, next }: Extract<Vie
         ))}
         {mine === null && <i className="d-or">VS</i>}
       </div>
-      <p className="hint d-say" role="status">{failed ? "Your vote didn't arrive. Tap again." : mine === null ? (all ? `${all} ${all === 1 ? "vote" : "votes"} so far. Tap yours to see who's winning` : "Nobody has voted yet. Tap yours") : `${all} ${all === 1 ? "vote" : "votes"}`}{note && ` · ${note}`}</p>
+      <p className="hint d-say" role="status">{failed ? "Your vote didn't arrive. Tap again." : mine === null ? (all ? `${all.toLocaleString("en-US")} ${all === 1 ? "vote" : "votes"} so far. Tap yours to see who's winning` : "Nobody has voted yet. Tap yours") : `${all.toLocaleString("en-US")} ${all === 1 ? "vote" : "votes"}`}{note && ` · ${note}`}</p>
       <div className="row d-go">
         {to ? <button className={`a-btn ${mine === null ? "quiet skip" : ""}`} onClick={go}>{mine === null ? "Skip" : `Next: ${to[0].name} vs ${to[1].name}`}</button> : <Link className="a-btn" href={`/set/${sets[0].id}/play`}>Play {sets[0].title}</Link>}
         <button className="a-btn quiet" onClick={() => void share()}>Share</button>
       </div>
-      {facts.length > 0 && <><h2>In the games</h2><ul className="d-facts">{facts.map((f) => <li key={f.label}><b className={f.pct[0] > f.pct[1] ? "more" : ""}>{f.pct[0]}%</b><span>{f.label}</span><b className={f.pct[1] > f.pct[0] ? "more" : ""}>{f.pct[1]}%</b></li>)}</ul></>}
-      <Ad />
-      {sides.map((s, k) => <section key={s.slug}><h2><Link href={`/who/${s.slug}`}>{s.name}</Link> against</h2><div className="h-row d-many">{next[k].filter((p) => p.slug !== sides[1 - k].slug).map((p) => <Link key={p.slug} className="d-face" href={duelPath(s.slug, p.slug)}><Photo pic={p} later /></Link>)}</div></section>)}
-      <Sets title="Both are in" sets={sets} />
-      <Credits of={sides.map((p) => ({ ...p, more: undefined }))} />
-    </main>
-  );
-}
+      {demo && <Demo />}
 
-export function PersonPage({ who, facts, votes, duels, sets }: Extract<View, { kind: "person" }>) {
-  const { note, share } = useShare(`/who/${who.slug}`, `${who.name} on ZuzuPick`);
-  const first = duels[0]?.face;
-  return (
-    <main className="arc-menu d-page p-page">
-      <Glow pics={[who, ...(who.more ?? [])].slice(0, 3).map((x) => ({ ...x, name: "" }))} />
-      <div className="p-top">
-        <div className="p-pic"><Photos key={who.slug} pic={plain(who)} /></div>
-        <div className="p-what">
-          <h1>{who.name}</h1>
-          {facts.length > 0 ? <ul className="p-facts">{facts.map((f) => <li key={f.label}><b>{f.pct}%</b><span>{f.label}</span></li>)}</ul> : <p className="hint">Nobody has voted enough yet. Be the first.</p>}
-          {votes > 0 && <p className="hint">{votes} {votes === 1 ? "vote" : "votes"} one on one</p>}
-          <div className="row">{first && <Link className="a-btn" href={duelPath(who.slug, first.slug)}>{who.name} vs {first.name}</Link>}<button className="a-btn quiet" onClick={() => void share()}>Share</button></div>
-          <p className="hint" role="status">{note}</p>
-        </div>
+      <div className="w-cols">
+        <article className="w-text">
+          <h2>{post?.title ?? `${a.name} or ${b.name}?`}</h2>
+          {post ? <><Text>{post.text}</Text><p className="hint">By ZuzuPick, {new Date(post.date).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</p></> : <>
+            {sums.length > 0 && <p>{sums.join(" ")}</p>}
+            {sides.map((s, k) => about[k].text && <Fragment key={s.slug}><h3>About {s.name}</h3><Text>{about[k].text.split("\n\n")[0]}</Text><p><Link href={at(`/who/${s.slug}`)}>More about {s.name}</Link></p></Fragment>)}
+            <From about={about} />
+          </>}
+        </article>
+        {same.length > 0 && <aside className="w-side"><h2>Side by side</h2><table className="w-same">
+          <thead><tr>{sides.map((s, k) => <Fragment key={s.slug}>{k === 1 && <td />}<th scope="col"><Photo pic={plain({ ...s, more: undefined })} later />{s.name}</th></Fragment>)}</tr></thead>
+          <tbody>{same.map((r) => <tr key={r.label}><td>{r.both[0]}</td><th scope="row">{r.label}</th><td>{r.both[1]}</td></tr>)}</tbody>
+        </table></aside>}
       </div>
-      <h2>{who.name} against</h2>
-      <div className="p-grid">{duels.map(({ face: p, won }) => <Link key={p.slug} className="d-face" href={duelPath(who.slug, p.slug)}><Photo pic={p} later>{won !== null && <i className={won >= 50 ? "good" : ""}>{won >= 50 ? "Wins" : "Loses"} {won}%</i>}</Photo></Link>)}</div>
+
+      {about.every((x) => x.why) && <section className="w-why">{sides.map((s, k) => <div key={s.slug}><Photo pic={plain({ ...s, more: undefined })} later /><h2>Why {s.name}?</h2><p>{about[k].why}</p><button className={`a-btn ${mine === k ? "" : "quiet"}`} aria-pressed={mine === k} onClick={() => void pick(k as 0 | 1)}>{mine === k ? "Your vote" : `Vote for ${s.name}`}</button></div>)}</section>}
+
+      {(facts.length > 0 || days.length > 0 || common.length > 0) && <Numbers title="What people say">
+        {days.length > 0 && <Line title={`Votes for ${a.name}`} note={`Each day of the last 30. Everything above the middle is a win for ${a.name}, below it for ${b.name}.`} days={days} />}
+        {facts.length > 0 && <div className="w-box"><h3>In the games</h3><p className="hint">How often each of them ends up there.</p><Meter names={[a.name, b.name]} rows={facts} /></div>}
+        {common.length > 0 && <div className="w-box"><h3>Against the same people</h3><p className="hint">How often each of them wins when they face somebody else.</p><Meter names={[a.name, b.name]} rows={common.map((c) => ({ label: c.face.name, pct: c.pct, href: at(`/who/${c.face.slug}`) }))} /></div>}
+      </Numbers>}
       <Ad />
-      <Sets title={`Play with ${who.name}`} sets={sets} />
-      <Credits of={[who]} />
+      <Asked all={asked} />
+      {sides.map((s, k) => <section key={s.slug}><h2><Link href={at(`/who/${s.slug}`)}>{s.name}</Link> against</h2><div className="h-row d-many">{next[k].filter((p) => p.slug !== sides[1 - k].slug).map((p) => <Link key={p.slug} className="d-face" href={at(duelPath(s.slug, p.slug))}><Photo pic={p} later /></Link>)}</div></section>)}
+      <Sets title="Both are in" sets={sets} />
+      <From about={about} facts />
+      <Credits of={sides.map((p) => ({ ...p, more: undefined }))} />
     </main>
   );
 }

@@ -9,7 +9,7 @@ import type { Pic, Shot } from "@/lib/types";
 import { Photo } from "./photo";
 
 const MOST = { items: 64, shots: 6 };
-const shotsOf = (p: Pic): Shot[] => [{ src: p.src, at: p.at, wide: p.wide }, ...(p.more ?? [])];
+const shotsOf = (p: Pic): Shot[] => [{ src: p.src, at: p.at, wide: p.wide, safe: p.safe }, ...(p.more ?? [])];
 const join = (name: string, [first, ...more]: Shot[]): Pic => ({ ...first, name, more: more.length ? more : undefined });
 
 /** Turns photos into a set. Playing it needs no upload. A link does. */

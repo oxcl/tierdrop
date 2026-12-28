@@ -17,7 +17,7 @@ export async function shrink(file: File): Promise<Pic> {
   const done = (blob: Blob): Pic => {
     const src = URL.createObjectURL(blob);
     blobs.set(src, blob);
-    return { name: nameFrom(file.name), src, at: wide ? undefined : "50% 25%", wide };
+    return { name: nameFrom(file.name), src, at: wide ? undefined : "50% 25%", wide, safe: true };
   };
   if (file.size <= MOST_BYTES && Math.max(full.width, full.height) <= LONGEST && moves(new Uint8Array(await file.slice(0, 32).arrayBuffer()))) { full.close(); return done(file); }
   const z = Math.min(1, 1200 / Math.max(full.width, full.height));

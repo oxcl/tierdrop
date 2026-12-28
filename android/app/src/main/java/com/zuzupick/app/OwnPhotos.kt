@@ -66,7 +66,7 @@ class OwnPhotos(private val context: Context) {
 
     private fun pic(uri: Uri, file: File, w: Int, h: Int): Pic {
         val wide = w > h * 1.1f
-        return Pic(nameFrom(called(uri)), "file://${file.path}", if (wide) null else "50% 25%", wide = wide)
+        return Pic(nameFrom(called(uri)), "file://${file.path}", if (wide) null else "50% 25%", wide = wide, safe = true)
     }
 
     private fun called(uri: Uri): String =

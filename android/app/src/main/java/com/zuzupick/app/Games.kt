@@ -61,18 +61,18 @@ enum class Game(val id: String, val title: String, val line: String, val min: In
 val TIERS = listOf("S", "A", "B", "C", "D")
 
 /** src is a path on the website, or a file on this phone. at is what to keep in view when cropping, like "50% 25%".
- * wide ones are shown whole, on black. tiny is a blurred preview that comes along. */
+ * wide ones are shown whole, on black, and so are safe ones: somebody's own. tiny is a blurred preview that comes along. */
 @Serializable
-data class Shot(val src: String, val at: String? = null, val tiny: String? = null, val wide: Boolean = false, val by: String? = null, val licence: String? = null, val page: String? = null)
+data class Shot(val src: String, val at: String? = null, val tiny: String? = null, val wide: Boolean = false, val by: String? = null, val licence: String? = null, val page: String? = null, val safe: Boolean = false)
 
 @Serializable
 data class Pic(
     val name: String, val src: String, val at: String? = null, val tiny: String? = null, val wide: Boolean = false, val more: List<Shot> = emptyList(),
-    val by: String? = null, val licence: String? = null, val page: String? = null,
+    val by: String? = null, val licence: String? = null, val page: String? = null, val safe: Boolean = false,
 ) {
-    val shots get() = listOf(Shot(src, at, tiny, wide, by, licence, page)) + more
+    val shots get() = listOf(Shot(src, at, tiny, wide, by, licence, page, safe)) + more
 
-    companion object { fun of(name: String, shots: List<Shot>) = shots[0].run { Pic(name, src, at, tiny, wide, shots.drop(1), by, licence, page) } }
+    companion object { fun of(name: String, shots: List<Shot>) = shots[0].run { Pic(name, src, at, tiny, wide, shots.drop(1), by, licence, page, safe) } }
 }
 
 @Serializable

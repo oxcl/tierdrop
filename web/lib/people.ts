@@ -15,7 +15,7 @@ for (const s of OURS) s.pics.forEach((pic, at) => {
   WHO.set(slug, who);
 });
 
-export const face = ({ slug, name, pic: { src, at, wide } }: Who): Face => ({ slug, name, src, at, wide });
+export const face = ({ slug, name, pic: { src, at, fit, wide } }: Who): Face => ({ slug, name, src, at, fit, wide });
 /** Pizza can't face a pop star: they have to be in a set together. */
 export const together = (a: Who, b: Who) => a !== b && a.sets.some((s) => b.sets.some((x) => x.id === s.id));
 

@@ -18,7 +18,7 @@ const bytes = async (env: Env, path: string): Promise<ArrayBuffer | null> => {
 /** Drawing is the most work the site does, so each picture is drawn once and kept. `says` is whatever could still change about it. */
 async function kept(req: Request, ctx: ExecutionContext, says: string, draw: () => Promise<ArrayBuffer>) {
   const { origin, pathname } = new URL(req.url);
-  const key = `${origin}${pathname}?${new URLSearchParams({ look: "5", says })}`;
+  const key = `${origin}${pathname}?${new URLSearchParams({ look: "6", says })}`;
   const hit = await cache().match(key);
   if (hit) return hit;
   const res = new Response(await draw(), { headers: { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=86400" } });
@@ -42,7 +42,7 @@ const LOGO: Shot = { src: "/icon.svg" };
 
 const Photo = ({ pic, w, h, r = 0, label, color, name }: { pic: Pic; w: number; h: number; r?: number; label?: string; color?: string; name?: number }) => (
   <div style={{ display: "flex", position: "relative", width: w, height: h, borderRadius: r, overflow: "hidden", background: "#000", flexShrink: 0 }}>
-    <img src={pic.src} width={w} height={h} style={{ width: w, height: h, objectFit: pic.wide ? "contain" : "cover", objectPosition: pic.wide ? "50% 50%" : (pic.at ?? "50% 25%") }} />
+    <img src={pic.src} width={w} height={h} style={{ width: w, height: h, objectFit: pic.wide || pic.safe ? "contain" : "cover", objectPosition: pic.wide || pic.safe ? "50% 50%" : (pic.at ?? "50% 25%") }} />
     {!!name && !!pic.name && <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, padding: `${name * 2}px 8px ${name * 0.5}px`, justifyContent: "center", textAlign: "center", fontSize: name, lineHeight: 1.05, backgroundImage: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.85))" }}>{pic.name}</div>}
     {label && <div style={{ display: "flex", position: "absolute", left: 8, top: 8, padding: "2px 16px 5px", borderRadius: 40, background: color ?? "rgba(0,0,0,.7)", color: !color || ["#ff3d7f", "#5b6078", "#1f9d55", "#7c4dff"].includes(color) ? "#fff" : "#20253a", fontSize: 28 }}>{label}</div>}
   </div>

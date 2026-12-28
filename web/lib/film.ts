@@ -38,9 +38,10 @@ function photo(g: G, images: Images, pic: Pic, [x, y, w, h]: Box, zoom = 1, roun
   g.fillStyle = "#000"; g.fillRect(x, y, w, h);
   if (img) {
     const [iw, ih] = [img.naturalWidth, img.naturalHeight];
-    const k = (pic.wide ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)) * zoom;
+    const whole = pic.wide || pic.safe;
+    const k = (whole ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)) * zoom;
     const [ax, ay] = (pic.at ?? "50% 50%").split(" ").map((n) => parseFloat(n) / 100);
-    g.drawImage(img, x + (w - iw * k) * (pic.wide ? 0.5 : ax), y + (h - ih * k) * (pic.wide ? 0.5 : ay), iw * k, ih * k);
+    g.drawImage(img, x + (w - iw * k) * (whole ? 0.5 : ax), y + (h - ih * k) * (whole ? 0.5 : ay), iw * k, ih * k);
   }
   g.restore();
 }

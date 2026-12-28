@@ -276,7 +276,7 @@ function Team({ pics, end, fixed }: Playing) {
     setTeam([...team, k]);
   };
   return (
-    <div className="a-team">
+    <div className={`a-team ${mostlyWide(pics)}`}>
       <h2><b key={left}>${left}</b> left<small>{team.length ? `${team.length} on your team` : "Spend it however you like"}</small></h2>
       <div className="a-shop" style={{ "--wide": wide } as CSSProperties}>
         {shop.map((p, k) => [k % wide === 0 && <strong key={`p${k}`}>${price(k)}</strong>,
@@ -301,7 +301,7 @@ function Last({ pics, end }: Playing) {
     return () => clearTimeout(t);
   }, [left]);
   return (
-    <div className="a-last">
+    <div className={`a-last ${mostlyWide(pics)}`}>
       <h2>{left ? "Who leaves?" : "They stay!"}<small>{left ? (left === 1 ? "One more has to go" : `${left} have to go`) : "The rest is history"}</small></h2>
       <div style={{ "--wide": pics.length > 6 ? 3 : 2, "--wider": pics.length === 9 || pics.length < 7 && pics.length !== 4 ? 3 : 4 } as CSSProperties}>
         {pics.map((p, k) => {

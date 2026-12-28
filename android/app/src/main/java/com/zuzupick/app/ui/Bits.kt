@@ -159,8 +159,8 @@ private fun keep(at: String?): BiasAlignment {
 
 @Composable
 private fun Image(s: Shot, name: String, modifier: Modifier, filter: ColorFilter?) {
-    val scale = if (s.wide) ContentScale.Fit else ContentScale.Crop
-    val at = remember(s.at, s.wide) { if (s.wide) Alignment.Center else keep(s.at) }
+    val scale = if (s.wide || s.safe) ContentScale.Fit else ContentScale.Crop
+    val at = remember(s.at, s.wide, s.safe) { if (s.wide || s.safe) Alignment.Center else keep(s.at) }
     Box(modifier.background(Color.Black)) {
         remember(s.src) { preview(s) }?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), at, scale, colorFilter = filter) }
         AsyncImage(url(s.src), name.ifEmpty { null }, Modifier.fillMaxSize(), alignment = at, contentScale = scale, colorFilter = filter)
