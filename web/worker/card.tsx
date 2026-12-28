@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { type Shared, across, gameOf, markOf } from "../lib/games.ts";
 import type { Round } from "../lib/mix.ts";
 import type { PhotoSet, Pic, Shot } from "../lib/types.ts";
+import { HOME } from "../lib/site.ts";
 import { cache } from "./db.ts";
 
 let font: Promise<ArrayBuffer> | undefined;
@@ -16,7 +17,7 @@ const bytes = async (env: Env, path: string): Promise<ArrayBuffer | null> => {
 /** Drawing is the most work the site does, so each picture is drawn once and kept. `says` is whatever could still change about it. */
 async function kept(req: Request, ctx: ExecutionContext, says: string, draw: () => Promise<ArrayBuffer>) {
   const { origin, pathname } = new URL(req.url);
-  const key = `${origin}${pathname}?${new URLSearchParams({ look: "4", says })}`;
+  const key = `${origin}${pathname}?${new URLSearchParams({ look: "5", says })}`;
   const hit = await cache().match(key);
   if (hit) return hit;
   const res = new Response(await draw(), { headers: { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=86400" } });
@@ -32,6 +33,11 @@ async function render(env: Env, body: ReactNode, [width, height]: [number, numbe
     { width, height, images, fonts: [{ name: "Nunito", data, weight: 800 }] },
   ).arrayBuffer();
 }
+
+const Logo = ({ size }: { size: number }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: size * 0.28, fontSize: size }}><img src="/icon.svg" width={size * 0.86} height={size * 1.1} />ZuzuPick</div>
+);
+const LOGO: Shot = { src: "/icon.svg" };
 
 const Photo = ({ pic, w, h, r = 0, label, color, name }: { pic: Pic; w: number; h: number; r?: number; label?: string; color?: string; name?: number }) => (
   <div style={{ display: "flex", position: "relative", width: w, height: h, borderRadius: r, overflow: "hidden", background: "#000", flexShrink: 0 }}>
@@ -56,7 +62,7 @@ const Gist = ({ r, round, w, h, most }: { r: Shared; round: Round; w: number; h:
 /** What people post: who won, and the rounds before that. 1080x1920 for stories, or with c=og 1200x630 for link previews. */
 export async function resultCard(r: Shared | null, req: Request, env: Env, ctx: ExecutionContext) {
   if (!r) return new Response("Not found", { status: 404 });
-  const { host, searchParams } = new URL(req.url);
+  const { searchParams } = new URL(req.url);
   const og = searchParams.get("c") === "og";
   const [W, H] = og ? [1200, 630] : [1080, 1920];
   return kept(req, ctx, `${og}${r.name}`, async () => {
@@ -75,12 +81,12 @@ export async function resultCard(r: Shared | null, req: Request, env: Env, ctx: 
       <div style={{ display: "flex", width: W, height: H }}>
         <Photo pic={winner} w={560} h={H} />
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, padding: "34px 40px" }}>
-          {text}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><Logo size={34} />{text}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{shown.map((x) => <Gist key={x.game} r={r} round={x} w={560} h={175} most={4} />)}</div>
-          <div style={{ display: "flex", fontSize: 28, opacity: 0.8 }}>{`${r.set.title} · ${host}`}</div>
+          <div style={{ display: "flex", fontSize: 28, opacity: 0.8 }}>{`${r.set.title} · ${HOME}`}</div>
         </div>
       </div>
-    ), [W, H], shots);
+    ), [W, H], [...shots, LOGO]);
     // However many rounds there are, they fill what the winner leaves.
     const tall = Math.min(300, (900 - 16 * (shown.length - 1)) / shown.length);
     const high = H - 160 - (tall + 16) * shown.length;
@@ -89,10 +95,10 @@ export async function resultCard(r: Shared | null, req: Request, env: Env, ctx: 
         <div style={{ display: "flex", position: "absolute", left: 0, top: 0 }}><Photo pic={winner} w={W} h={high} /></div>
         <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: W, height: high, flexDirection: "column", justifyContent: "flex-end", alignItems: "center", padding: "0 50px 26px", backgroundImage: "linear-gradient(rgba(12,12,16,.6) 0%, rgba(12,12,16,0) 16%, rgba(12,12,16,0) 50%, rgba(12,12,16,1) 100%)" }}>{text}</div>
         <div style={{ display: "flex", position: "absolute", left: 50, top: high + 6, flexDirection: "column", gap: 16 }}>{shown.map((x) => <Gist key={x.game} r={r} round={x} w={980} h={tall} most={5} />)}</div>
-        <div style={{ display: "flex", position: "absolute", left: 50, bottom: 44, width: 980, justifyContent: "space-between", alignItems: "center", fontSize: 38 }}><div style={{ display: "flex", background: "#ff3d7f", padding: "12px 38px 16px", borderRadius: 50 }}>Yours?</div><div style={{ display: "flex", opacity: 0.8 }}>{host}</div></div>
-        <div style={{ display: "flex", position: "absolute", left: 0, right: 0, top: 54, justifyContent: "center", fontSize: 42 }}>{r.set.title}</div>
+        <div style={{ display: "flex", position: "absolute", left: 50, bottom: 44, width: 980, justifyContent: "space-between", alignItems: "center", fontSize: 38 }}><div style={{ display: "flex", background: "#ff3d7f", padding: "12px 38px 16px", borderRadius: 50 }}>Yours?</div><div style={{ display: "flex", opacity: 0.8 }}>{HOME}</div></div>
+        <div style={{ display: "flex", position: "absolute", left: 0, right: 0, top: 50, flexDirection: "column", alignItems: "center", gap: 6, fontSize: 40 }}><Logo size={58} />{r.set.title}</div>
       </div>
-    ), [W, H], shots);
+    ), [W, H], [...shots, LOGO]);
   });
 }
 
@@ -103,10 +109,11 @@ export async function setCard(set: PhotoSet | null, req: Request, env: Env, ctx:
   return kept(req, ctx, set.title, () => render(env, (
     <div style={{ display: "flex", position: "relative", width: 1200, height: 630 }}>
       {four.map((p, k) => <Photo key={k} pic={p} w={300} h={630} />)}
+      <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: 1200, height: 150, justifyContent: "center", paddingTop: 28, backgroundImage: "linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0))" }}><Logo size={46} /></div>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", position: "absolute", left: 0, top: 0, width: 1200, height: 630, padding: "0 40px 44px", backgroundImage: "linear-gradient(rgba(0,0,0,0) 40%, rgba(0,0,0,.9))" }}>
         <div style={{ display: "flex", fontSize: Math.min(110, 1900 / Math.max(6, set.title.length)), lineHeight: 1.05, textAlign: "center" }}>{set.title}</div>
-        <div style={{ display: "flex", fontSize: 36, opacity: 0.85 }}>{new URL(req.url).host}</div>
+        <div style={{ display: "flex", fontSize: 36, opacity: 0.85 }}>{HOME}</div>
       </div>
     </div>
-  ), [1200, 630], four));
+  ), [1200, 630], [...four, LOGO]));
 }

@@ -14,6 +14,8 @@
     "run_worker_first": ["/*", "!/assets/*", "!/s/*", "!/fonts/*", "!/photos/*", "!/icon.svg", "!/icons/*", "!/manifest.webmanifest", "!/sw.js", "!/offline.html"]
   },
   // The only address. This also turns the workers.dev one off.
+  // The day zuzupick.com is on this Cloudflare account: add { "pattern": "zuzupick.com", "custom_domain": true } here, set MAIN_HOST
+  // below to "zuzupick.com" and deploy. Keep the old address, so old links lead to the new one. The app's is in android/gradle.properties.
   "routes": [{ "pattern": "tierdrop.digga.pw", "custom_domain": true }],
   "workers_dev": false,
   "d1_databases": [{ "binding": "DB", "database_name": "tierdrop", "database_id": "b1686196-b6dd-4adc-8b82-6c5f445ef638", "migrations_dir": "migrations" }],
@@ -21,6 +23,8 @@
   "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limiter" }, { "name": "TUGS", "class_name": "Tug" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] }, { "tag": "v2", "new_sqlite_classes": ["Tug"] }, { "tag": "v3", "deleted_classes": ["Room"] }],
   "vars": {
+    // The address everybody ends up at. Empty means every address stays as it is.
+    "MAIN_HOST": "",
     // Shown on the privacy and terms pages.
     "CONTACT_EMAIL": "",
     // Google AdSense, e.g. ca-pub-1234567890123456, and the number of one responsive display ad.

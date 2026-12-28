@@ -10,6 +10,7 @@ import { between } from "@/lib/ads";
 import { buzz, play, wake } from "@/lib/sound";
 import type { Credit, PhotoSet, Pic, SetCard } from "@/lib/types";
 import { Ad } from "./Ad";
+import { Bar } from "./Bar";
 import { Card, times } from "./Card";
 import { Finale, Share } from "./Ending";
 import { PLAY } from "./games";
@@ -120,7 +121,7 @@ function Mix({ set, vs, again, leave }: { set: PhotoSet; vs?: Shared; again: () 
     <main className="arc" onPointerDown={wake}>
       {/* While playing it follows whoever is up, and in the end the winner. */}
       <Glow key={over ? "over" : at} pics={over ? [set.pics[best(rounds)]] : (deal ?? []).slice(0, 3).map((k) => set.pics[k])} />
-      <header><button aria-label="Leave" onClick={() => (over ? between(ads, leave) : leave())}>✕</button><b>{!over && ready ? g.name : ""}</b></header>
+      <Bar title={!over && ready ? g.name : ""} leave={() => (over ? between(ads, leave) : leave())} />
       {!over && mix.length > 1 && <div className="m-steps" aria-hidden="true">{mix.map((_, k) => <i key={k} className={k < at ? "done" : k === at ? "on" : ""} />)}</div>}
       {over ? <>
         <Finale set={set} rounds={saved?.rounds ?? rounds} top={best(rounds)} share={saved?.share} vs={vs} />
@@ -146,7 +147,7 @@ export function ResultPage({ result: r }: { result: Shared }) {
   return (
     <main className="arc">
       <Glow pics={[r.set.pics[r.best]]} />
-      <header><Link href="/" aria-label="Home">✕</Link></header>
+      <Bar />
       <Finale set={r.set} rounds={r.rounds} top={r.best} share={r.share} name={r.name} />
       <footer><Link className="a-btn" href={`/set/${r.set.id}/play?vs=${r.id}`}>My turn</Link><Link className="a-btn quiet" href="/">More</Link></footer>
     </main>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Film, H, type Images, type Options, STYLES, type StyleId, W, film } from "@/lib/film";
 import { local } from "@/lib/own";
 import type { View } from "@/lib/page";
-import { Link, useRouter, useSite } from "@/lib/router";
+import { Link, useRouter } from "@/lib/router";
 import { load, toFile } from "@/lib/render";
 import type { PhotoSet } from "@/lib/types";
 import { Glow } from "./photo";
@@ -16,12 +16,11 @@ export function VideoPage({ set: given }: Extract<View, { kind: "video" }>) {
 
 /** Turns a set into something to post: pick a style, watch it, save it. */
 function Maker({ set }: { set: PhotoSet }) {
-  const { host } = useSite();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [images, setImages] = useState<Images | null>(null);
   const [style, setStyle] = useState<StyleId>("save");
   const [now, setNow] = useState<Film | null>(null);
-  const [options, setOptions] = useState<Options>({ moves: false, frame: false });
+  const [options, setOptions] = useState<Options>({ moves: false, frame: false, room: false });
   /** How far along the file is, from 0 to 1. */
   const [part, setPart] = useState<number | null>(null);
   const [file, setFile] = useState<{ file: File; url: string } | null>(null);
@@ -29,7 +28,7 @@ function Maker({ set }: { set: PhotoSet }) {
   const gone = useRef(false);
 
   useEffect(() => { gone.current = false; void load(set.pics).then(setImages); return () => { gone.current = true; }; }, []);
-  const fresh = (id: StyleId, how = options) => { setStyle(id); setOptions(how); setFile(null); setNote(""); if (images) setNow(film(set, id, images, host, how)); };
+  const fresh = (id: StyleId, how = options) => { setStyle(id); setOptions(how); setFile(null); setNote(""); if (images) setNow(film(set, id, images, how)); };
   useEffect(() => { if (images) fresh(style); }, [images]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
@@ -78,6 +77,7 @@ function Maker({ set }: { set: PhotoSet }) {
           {options.moves || options.frame ? null : <button className="a-btn quiet" disabled={!now} onClick={picture}>Save picture</button>}
         </div>
         <div className="v-more">
+          <label><input type="checkbox" checked={options.room} disabled={busy} onChange={() => fresh(style, { ...options, room: !options.room })} />Room for a face</label>
           <label><input type="checkbox" checked={options.moves} disabled={busy} onChange={() => fresh(style, { ...options, moves: !options.moves })} />Rounds with a countdown</label>
           <label><input type="checkbox" checked={options.frame} disabled={busy} onChange={() => fresh(style, { ...options, frame: !options.frame })} />Intro and outro</label>
         </div>

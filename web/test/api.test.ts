@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAMES, alike, askFrom, fits } from "../lib/games";
 import { type Round, best, cleanMix, nextDeal, sizeOf, surprise, together } from "../lib/mix";
+import site from "../worker/index";
 import { call, person, setUp } from "./call";
 
 const ADMIN = env.ADMIN_TOKEN;
@@ -68,6 +69,12 @@ describe("api", () => {
     expect((await get("/privacy")).includes("AdSense on the website")).toBe(true);
     // The first page of a game has none.
     expect((await get("/set/women/play")).includes("data-ad-slot")).toBe(false);
+  });
+  it("sends old links to the new address, but leaves the app where it is", async () => {
+    const get = async (url: string) => { const res = await site.fetch(new Request(url), { ...env, MAIN_HOST: "new.example" }, { waitUntil() {}, passThroughOnException() {} } as any); return [res.status, res.headers.get("location")]; };
+    expect(await get("https://old.example/set/cars?a=1")).toEqual([301, "https://new.example/set/cars?a=1"]);
+    expect((await get("https://old.example/api/sets"))[0]).not.toBe(301);
+    expect((await get("https://new.example/set/cars"))[0]).toBe(200);
   });
   it("makes sets out of someone's own photos only", async () => {
     const [{ token, user }, other] = [await person(), await person()];

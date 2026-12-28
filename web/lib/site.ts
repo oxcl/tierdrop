@@ -1,3 +1,5 @@
+/** The name people read on everything. Links use wherever the site really is, so they always open. */
+export const HOME = "zuzupick.com";
 export const TIER_COLORS = ["#ff5a5f", "#ff9a3d", "#ffc53d", "#2bcb92", "#4a9bff"];
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7);
 /** [background, darker edge]. White display text is readable on all of them. */

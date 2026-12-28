@@ -6,6 +6,10 @@
 
 **Big screens get used.** No phone in the middle of a black page. Photos fill the width, each game has its own wide layout, and what is left takes its colour from the photos, far out of focus. The arrow keys and numbers work too.
 
+**Room for a face.** Streamers sit on top of the picture, so games keep a margin, and the camera button in a game frees the right, the left or, on a phone, the bottom. Posts can leave the bottom free too. Sizes inside a game are in `cqw` and `cqh`, so they follow whatever room is left.
+
+**The logo is always there.** At the top of every game, post and share picture, with zuzupick.com below. The address people read is `HOME` in `web/lib/site.ts`. Links use wherever the site runs.
+
 **Everything moves.** Nothing just appears or vanishes. Things that change place slide there. Movement is quick, 0.3 to 0.6 seconds, and never makes a fast player wait.
 
 **Choices pay off.** A pick gets sparks, a sound and a small buzz. A streak, a last dollar or a final gets more, and finishing gets confetti. The bigger the moment, the bigger the effect, so small ones stay small.

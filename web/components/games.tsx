@@ -1,5 +1,5 @@
 import { type CSSProperties, type PointerEvent as Touch, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GOLD, burst, jolt } from "@/lib/fx";
+import { GOLD, burst, jolt, spot } from "@/lib/fx";
 import { ASKS, askFrom, type GameId, TIERS, WHEEL, gameOf } from "@/lib/games";
 import { shuffle } from "@/lib/mix";
 import { buzz, play } from "@/lib/sound";
@@ -96,7 +96,7 @@ function King({ pics, end }: Playing) {
     const now = held ? streak + 1 : 1;
     const past = held || king < 0 ? reigns : [...reigns, { pic: pair[king], n: streak }];
     // Holding on for long gets a cheer, and so does ending it.
-    if ((!held && streak > 2) || (held && now % 5 === 0) || now === 3) { play("hot"); burst(["#ff9a3d", "#ffc53d", "#ff3d3d"], 2.4, { x: innerWidth / 2, y: innerHeight / 2 }); }
+    if ((!held && streak > 2) || (held && now % 5 === 0) || now === 3) { play("hot"); burst(["#ff9a3d", "#ffc53d", "#ff3d3d"], 2.4, spot()); }
     if (n >= pics.length) {
       play("win");
       return end([[pair[w], now], ...past.sort((a, b) => b.n - a.n).slice(0, 5).map((r): Row => [r.pic, r.n])]);
@@ -296,7 +296,7 @@ function Last({ pics, end }: Playing) {
   const left = goers - out.length;
   useEffect(() => {
     if (left) return;
-    play("hot"); buzz([20, 40, 60]); burst(GOLD, 2, { x: innerWidth / 2, y: innerHeight / 2 });
+    play("hot"); buzz([20, 40, 60]); burst(GOLD, 2, spot());
     const t = setTimeout(() => end([...pics.flatMap((p, k): Row[] => (out.includes(k) ? [] : [[p, 1]])), ...[...out].reverse().map((k): Row => [pics[k], 2])]), 850);
     return () => clearTimeout(t);
   }, [left]);
@@ -336,7 +336,7 @@ const swiper = (game: GameId) => function Swipe({ pics, end }: Playing) {
   const say = (v: number) => {
     if (off !== null) return;
     play(v ? "swoosh" : "pick", 0.9 + n * 0.06); buzz(v ? 10 : 22);
-    burst([marks[v].color, "#fff"], v ? 0.6 : 1.3, { x: innerWidth * (v ? 0.2 : 0.8), y: innerHeight * 0.45 });
+    burst([marks[v].color, "#fff"], v ? 0.6 : 1.3, spot(v ? 0.2 : 0.8, 0.45));
     setOff(v);
     setTimeout(() => {
       const all = [...said, v];
@@ -445,7 +445,7 @@ function Wheel({ pics, end }: Playing) {
   }, [state]);
   useEffect(() => {
     if (state !== "stop") return;
-    play("hot"); buzz([20, 30, 60]); burst(GOLD, 2.2, { x: innerWidth / 2, y: innerHeight * 0.4 });
+    play("hot"); buzz([20, 30, 60]); burst(GOLD, 2.2, spot(0.5, 0.4));
     const t = setTimeout(() => {
       const all = [...won, on];
       if (all.length === WHEEL.length) return end(all.map((k, r): Row => [pics[k], r]));

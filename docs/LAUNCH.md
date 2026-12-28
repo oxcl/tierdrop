@@ -8,7 +8,7 @@ You need a Cloudflare account on the Workers Paid plan ($5 a month), because dra
 3. The database and bucket in `wrangler.jsonc` belong to the live site. For a copy on another account: `npx wrangler d1 create zuzupick`, put the `database_id` it prints in `wrangler.jsonc`, then `npx wrangler r2 bucket create zuzupick-pictures`.
 4. `npm run deploy`. It builds the site, updates the tables and publishes. Use the same command for every later version.
 5. Once: `npx wrangler secret put ADMIN_TOKEN`, with a long random value.
-6. The address is under `routes` in `wrangler.jsonc`, and the app's is `zuzupick.baseUrl` in `android/gradle.properties`. Change both together, before sharing widely, because old links keep the old address.
+6. Moving to zuzupick.com, once it's on the same Cloudflare account: add it to `routes` in `wrangler.jsonc`, set `MAIN_HOST` to `zuzupick.com` and deploy. Links to the old address then lead to the new one. After that, change `zuzupick.baseUrl` in `android/gradle.properties`.
 7. Put your contact address in `CONTACT_EMAIL` in `wrangler.jsonc`. It appears on the privacy and terms pages.
 
 Set a billing alert before promoting the site.

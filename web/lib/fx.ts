@@ -93,6 +93,12 @@ export function party(colors: string[] = PARTY) {
   }))));
 }
 /** The middle of something on screen. */
+/** A point in the part of the screen the game uses, which is less when there is room for a camera. 0 is left or top, 1 is right or bottom. */
+export function spot(x = 0.5, y = 0.5) {
+  const game = document.querySelector(".arc"), css = game && getComputedStyle(game), px = (v?: string) => parseFloat(v ?? "") || 0;
+  const left = px(css?.paddingLeft), wide = innerWidth - left - px(css?.paddingRight), high = innerHeight - px(css?.paddingBottom);
+  return { x: left + wide * x, y: high * y };
+}
 export const middle = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
 /** A short jolt, as if it got hit. */
 export const jolt = (el: Element | null | undefined, by = 7) => { if (el && !calm()) el.animate([0, by, -by * 0.7, by * 0.4, 0].map((x, k) => ({ translate: `${k % 2 ? x : -x}px ${x / 2}px` })), 240); };

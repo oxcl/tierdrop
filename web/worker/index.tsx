@@ -55,7 +55,7 @@ const PAGES: [RegExp, (c: Ctx, id: string, query: URLSearchParams, second: strin
 const publisher = (env: Env) => env.ADSENSE_CLIENT.trim().replace(/^ca-/, "");
 
 async function find(c: Ctx, path: string, search: string): Promise<{ page: Page; found: Found }> {
-  const { origin, host } = new URL(c.req.url);
+  const { origin } = new URL(c.req.url);
   let found = GONE;
   for (const [pattern, load] of PAGES) {
     const hit = path.match(pattern);
@@ -63,7 +63,7 @@ async function find(c: Ctx, path: string, search: string): Promise<{ page: Page;
   }
   const id = publisher(c.env);
   const ads = id ? { client: `ca-${id}`, slot: c.env.ADSENSE_SLOT, full: c.env.ADSENSE_FULL === "on" } : null;
-  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | ZuzuPick` : "ZuzuPick: who's your number one?", site: { origin, host, contact: c.env.CONTACT_EMAIL, ads } } };
+  return { found, page: { view: found.view, path: (found.path ?? path) + search, title: found.title ? `${found.title} | ZuzuPick` : "ZuzuPick: who's your number one?", site: { origin, contact: c.env.CONTACT_EMAIL, ads } } };
 }
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -88,6 +88,13 @@ site.use(async (c, next) => {
   if (url.protocol !== "http:" || !/\.[a-z]+$/.test(url.hostname)) return next();
   url.protocol = "https:";
   return c.redirect(url.href, 308);
+});
+/** Once the site has moved, old links to pages lead to the new address. The app and open games carry on where they are. */
+site.use(async (c, next) => {
+  const url = new URL(c.req.url);
+  if (!c.env.MAIN_HOST || url.hostname === c.env.MAIN_HOST || !/\.[a-z]+$/.test(url.hostname) || c.req.method !== "GET" || /^\/(api|tug|i|_page|\.well-known)\//.test(url.pathname)) return next();
+  url.hostname = c.env.MAIN_HOST;
+  return c.redirect(url.href, 301);
 });
 site.route("/", api);
 

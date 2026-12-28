@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Rope } from "../worker/tug.ts";
 import { api } from "@/lib/api";
-import { GOLD, burst, party } from "@/lib/fx";
+import { GOLD, burst, party, spot } from "@/lib/fx";
 import { buzz, play, wake } from "@/lib/sound";
 import type { PhotoSet } from "@/lib/types";
 import { Winner } from "./Ending";
@@ -49,7 +49,7 @@ export function Tug({ code, set: first, leave }: { code: string; /** What to pul
   useEffect(() => {
     if (!rope) return;
     const mine = rope.score[rope.you] > rope.score[1 - rope.you];
-    if (phase === "won") { play(rope.pull > 0 === (rope.you === 0) ? "hot" : "drop"); buzz([30, 40, 60]); if (rope.pull > 0 === (rope.you === 0)) burst(GOLD, 3, { x: innerWidth / 2, y: innerHeight / 2 }); }
+    if (phase === "won") { play(rope.pull > 0 === (rope.you === 0) ? "hot" : "drop"); buzz([30, 40, 60]); if (rope.pull > 0 === (rope.you === 0)) burst(GOLD, 3, spot()); }
     if (phase === "over" && mine) { play("win"); party(); }
   }, [phase]);
 

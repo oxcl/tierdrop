@@ -1,5 +1,6 @@
 import type { Page, View } from "@/lib/page";
 import { Link, type Router, SiteContext, useRouter } from "@/lib/router";
+import { Bar } from "./Bar";
 import { Create } from "./Create";
 import { Home } from "./Home";
 import { Privacy, Terms } from "./legal";
@@ -13,7 +14,7 @@ function Rope({ code }: { code: string }) {
   const set = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("set");
   return (
     <main className="arc">
-      <header><button aria-label="Leave" onClick={() => router.push(set ? `/set/${set}` : "/")}>✕</button><b>Tug of war</b></header>
+      <Bar title="Tug of war" leave={() => router.push(set ? `/set/${set}` : "/")} />
       <Tug code={code} set={set} leave={() => router.push(set ? `/set/${set}` : "/")} />
     </main>
   );
